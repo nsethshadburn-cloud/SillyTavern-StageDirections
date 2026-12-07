@@ -138,6 +138,24 @@ function hasName(phrase, names) {
 }
 
 /**
+ * An opener holding a name keeps only the words before the name: `"Hey Cade` becomes `"Hey`, so a
+ * reply after reply that starts by calling someone is still steered elsewhere, and the name itself is
+ * never banned. An opener that starts with the name gives nothing.
+ */
+function openerWithoutName(opener, names) {
+    if (!hasName(opener, names)) return opener;
+    const lead = opener[0];
+    const kept = [];
+    for (const w of opener.slice(1).split(/\s+/)) {
+        const bare = w.toLowerCase().replace(/[^a-z']/g, '').replace(/'s$/, '');
+        if (names.has(bare)) break;
+        kept.push(w.replace(/[,.!?;:]+$/, ''));
+    }
+    const text = kept.join(' ');
+    return text.replace(/[^A-Za-z]/g, '').length >= 2 ? lead + text : null;
+}
+
+/**
  * Phrases that appear in two or more of her recent replies. A phrase holding a word the player
  * used lately is left alone: that is the scene's own vocabulary ("of the mill", "the iron ring"),
  * and banning it only makes the model mangle the word.
@@ -327,7 +345,7 @@ function onSettingsReady(params) {
         const replies = recentReplies(exclude);
         const names = storyNames();
         const echo = repeatedPhrases(replies, recentPlayerText(), s.echoMaxBans, names);
-        const open = s.openerBans ? openers(replies.slice(0, 4)).filter(o => !hasName(o, names)) : [];
+        const open = s.openerBans ? [...new Set(openers(replies.slice(0, 4)).map(o => openerWithoutName(o, names)).filter(Boolean))] : [];
         bans.push(...echo, ...open);
         state.lastEcho = { echo, open };
     }
@@ -493,7 +511,7 @@ function init() {
         if (first.has(name) && typeof c.eventSource.makeFirst === 'function') c.eventSource.makeFirst(name, fn);
         else c.eventSource.on(name, fn);
     }
-    state.api = { repeatedPhrases, openers, extractOrders, addOrder, removeOrder, settings, recentReplies, storyNames, saidLines };
+    state.api = { repeatedPhrases, openers, openerWithoutName, extractOrders, addOrder, removeOrder, settings, recentReplies, storyNames, saidLines };
     settings();
     if (!state.commands) { registerCommands(); state.commands = true; }
     buildPanel();
