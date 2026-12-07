@@ -24,7 +24,7 @@ const DEFAULTS = Object.freeze({
     echoMaxBans: 24,
     openerBans: true,         // ban the way her last few replies opened
     alreadySaid: true,        // remind her what she said in her last few replies so she moves on
-    alreadySaidCount: 3,
+    alreadySaidCount: 5,
     ordersEnabled: true,
     ordersDepth: 0,
     debug: false,
@@ -45,6 +45,9 @@ wasn't weren't won't wouldn't can't couldn't shouldn't i'm you're he's she's it'
 he'll she'll we'll they'll i'd you'd he'd she'd we'd they'd that's there's what's let's yeah okay ok oh like got get gets one going
 gonna want know think right now even still back off about through around because while before after until`.split(/\s+/));
 
+// A sentence that asks without a question mark.
+const ASKING_RE = /\b(i (want|need) to know|tell me|i'?m asking|answer me)\b/i;
+
 // Order text that sounds like a rule for the rest of the chat rather than a one-time request.
 const STANDING_RE = /\b(from now on|stop|don'?t|do not|never|always|keep|no more|quit|remember|avoid|make sure|every (time|reply|message|turn)|any ?more|less|more|shorter|longer|stay|only)\b/i;
 const ORDER_RES = [
@@ -63,6 +66,9 @@ function settings() {
     const s = all[MODULE];
     for (const [k, v] of Object.entries(DEFAULTS)) if (s[k] === undefined) s[k] = structuredClone(v);
     for (const k of RETIRED) delete s[k];
+    // version 2: the already-said note looks back five replies instead of three (a question asked
+    // every fourth reply slipped past it); a value the user changed themselves is kept
+    if (!(s.version >= 2)) { if (s.alreadySaidCount === 3) s.alreadySaidCount = 5; s.version = 2; }
     return s;
 }
 
@@ -221,9 +227,10 @@ function saidLines(replies, count) {
         let n = 1;
         while (n < Math.min(3, sentences.length) && sentences.slice(0, n).join(' ').length < 50) n++;
         push(clip(sentences.slice(0, n).join(' ')));
-        for (const q of sentences.slice(n).filter(s => s.endsWith('?')).slice(0, 3)) push(clip(q));
+        // a question can also come as a demand: "I want to know if she's alive."
+        for (const q of sentences.slice(n).filter(s => s.endsWith('?') || ASKING_RE.test(s)).slice(0, 3)) push(clip(q));
     }
-    return out.slice(0, 10);
+    return out.slice(0, 14);
 }
 
 function refreshAlreadySaid(excludeIndex = -1) {

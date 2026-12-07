@@ -19,7 +19,7 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 - It is per character, so other characters using the same sampler preset keep their own style.
 
 **What she already said**
-- A short note lists the opening of what she said, and the questions she asked, in her last 3 replies.
+- A short note lists the opening of what she said, and the questions she asked (including "I want to know…" and "tell me…"), in her last 5 replies.
 - This is so she moves on instead of making the same point or asking the same question again.
 
 **Player orders that stick**
