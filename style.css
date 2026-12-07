@@ -1,0 +1,24 @@
+#stage_directions_settings .stage_row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0;
+}
+
+#stage_directions_settings .stage_row .text_pole {
+    flex: 1;
+}
+
+#stage_directions_settings .stage_order {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 2px 4px;
+    border-bottom: 1px solid var(--SmartThemeBorderColor);
+}
+
+#stage_directions_settings .stage_muted {
+    opacity: 0.7;
+    font-size: 0.9em;
+}

@@ -1,0 +1,42 @@
+# Stage Directions
+
+A SillyTavern extension that helps a local roleplay model stop repeating itself and keep following the player's out-of-character instructions. It was made for TheDrummer's Magidonia / Cydonia 24B on KoboldCpp.
+
+It only acts on the characters it is turned on for: both Judy Hopps cards by default. You can change that in the extension's settings panel.
+
+**It never touches what the model writes.** Everything it does happens before a reply starts: it adds short notes to the prompt and passes phrase bans to the backend. It never stops a reply early and never edits, trims, merges or reorders a reply afterwards. The model writes every word, and the shape of a reply comes from the prompt and the card.
+
+## What it does
+
+**No echo**
+- Before each reply, it finds phrases she has used in two or more of her last 6 replies and asks KoboldCpp not to use them this time. This uses KoboldCpp's phrase banning: while writing, the model picks a different word instead, and nothing is cut out afterwards.
+- Character names and words from the player's recent messages are never banned, because banning a name makes the model misspell it.
+- It also steers her away from opening her narration or her speech the same way as her last few replies.
+
+**Actions out of her speech (optional, off by default)**
+- Asks KoboldCpp not to put an asterisk right against a quote mark (`" *`, `"*`, `* "`, `*"`). In practice that keeps *actions* out of her "speech", so narration and dialogue sit in separate paragraphs.
+- Like the echo bans, this works while she writes: she picks another way to go on, and nothing is removed.
+- It is per character, so other characters using the same sampler preset keep their own style.
+
+**What she already said**
+- A short note lists the opening of what she said, and the questions she asked, in her last 3 replies.
+- This is so she moves on instead of making the same point or asking the same question again.
+
+**Player orders that stick**
+- Write an instruction in `((double parentheses))`, `(OOC: ...)` or `[OOC ...]`, or send a message that is only `[...]`, and it is pinned into the prompt right before the reply.
+- Orders with words like "stop", "don't", "never", "always", "from now on", "keep", "more" or "less" are pinned for the whole chat. Anything else applies to the next reply only.
+- A toast confirms each one.
+- `/orders` lists them, `/order <text>` adds one by hand, and `/order-remove <number|all>` removes them. They are saved with the chat.
+
+## Settings
+
+Everything is in **Extensions → Stage Directions**: on/off, which characters, each feature on its own, the list of pinned orders, and a debug log.
+
+## Install
+
+Extensions → Install extension → paste this repository's URL.
+
+## Notes
+
+- Built for the Text Completion API with KoboldCpp. The phrase bans use KoboldCpp's `banned_strings`. Other backends ignore them, and the notes and orders still work.
+- SillyTavern runs "message sent" handlers one after another. This extension puts its own handler first, so an extension that waits on a popup can't stop an order from being pinned before the reply starts.
