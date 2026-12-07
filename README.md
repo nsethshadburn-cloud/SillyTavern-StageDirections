@@ -20,7 +20,7 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 
 **What she already said**
 - A short note lists the opening of what she said, and the questions she asked (including "I want to know…" and "tell me…"), in her last 5 replies.
-- This is so she moves on instead of making the same point or asking the same question again.
+- This is so she moves on instead of making the same point or asking the same question again. When she has nothing new to say, the note lets the reply be narration only.
 
 **Player orders that stick**
 - Write an instruction in `((double parentheses))`, `(OOC: ...)` or `[OOC ...]`, or send a message that is only `[...]`, and it is pinned into the prompt right before the reply.
