@@ -240,7 +240,7 @@ function refreshAlreadySaid(excludeIndex = -1) {
     if (s.enabled && s.alreadySaid && inScope()) {
         const lines = saidLines(recentReplies(excludeIndex), s.alreadySaidCount);
         if (lines.length) {
-            text = `[${c.name2} already said and asked these in her last replies. She has been heard: she doesn't say them again, circle back to them in other words, or re-ask these questions.\n`
+            text = `[${c.name2} already said and asked these in her last replies. Everyone heard her, even if nobody answered: she doesn't say them again to anyone, circle back to them in other words, or re-ask these questions. She says something new, or does something instead.\n`
                 + lines.map(l => `- "${l}"`).join('\n') + ']';
         }
     }
