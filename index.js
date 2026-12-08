@@ -66,7 +66,7 @@ gonna want know think right now even still back off about through around because
 // A sentence that asks without a question mark.
 const ASKING_RE = /\b(i (want|need) to know|tell me|i'?m asking|answer me)\b/i;
 // The player's character telling her to be quiet. "shut u-" covers a line cut off mid-word.
-const SHUSH_RE = /\b(shut (it|u|your)|be quiet|keep quiet|stay quiet|quiet down|keep (your|that) (mouth|trap) shut|not (a|one) (word|sound|peep)|stop talking|zip it|hush|(make|making) (a|any) (sound|noise)|(don'?t|do not) (scream|speak|talk|say a word|make a sound))/i;
+const SHUSH_RE = /\b(shut (it|u|your)|be quiet|keep quiet|stay quiet|quiet down|keep (your|that) (mouth|trap) shut|not (a|one|another|a single|one more) (word|sound|peep)|stop talking|zip it|hush|(make|making) (a|any) (sound|noise)|(don'?t|do not) (scream|speak|talk|say a word|make a sound))/i;
 // Only in what the player's character says out loud, where "quiet" is an order: "sit back here
 // real nice and quiet", "Quiet now, officer", "Quiet!". Narration like "they lie quiet" is left out.
 const SHUSH_SPOKEN_RE = /\b(be|stay|keep|sit|stand|lie|lay|act)((\s+(real|really|nice|and|very|super|good|so|all|right|back|here|there|down|still|you|totally|dead))*)\s+quiet\b|\bquiet now\b|(^|[.!?]\s+)quiet\s*[.!,]/i;
