@@ -430,6 +430,9 @@ async function onMessageReceived(index, type) {
 
 async function onMessageSent(index) {
     const s = settings();
+    // The player's message joins the chat only after generation has started, so the quiet order
+    // is worked out again here, before the prompt is put together.
+    refreshQuiet();
     if (!s.enabled || !s.ordersEnabled || !inScope()) return;
     const m = ctx().chat[index];
     if (!m?.is_user) return;
