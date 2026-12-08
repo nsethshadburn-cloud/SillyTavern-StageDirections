@@ -29,6 +29,7 @@ const DEFAULTS = Object.freeze({
     ordersDepth: 0,
     feedback: true,           // 👍 / 👎 under every reply, saved in the chat file
     quietOrders: true,        // after "shut up", a note keeps her from talking to them until they speak to her
+    speechEnds: true,         // phrase-ban a new paragraph right after a closing quote, so her speech ends the reply
     debug: false,
 });
 
@@ -38,6 +39,11 @@ const RETIRED = ['shape', 'stopAfterSpeech', 'softBans'];
 // An asterisk right against a quote: an action tag inside the speech ("Fine," *she nods* "go").
 // Banned, the model writes on without it; nothing is removed from what it has written.
 const TAG_BANS = ['" *', '"*', '* "', '*"'];
+
+// A line break right after a closing quote. Her replies ran narration, speech, narration, speech,
+// four short paragraphs; banned, the speech is the last paragraph and she stops there or keeps
+// talking. A quote inside *narration* ends in '"*', so it is not touched.
+const SPEECH_END_BANS = ['"\n', '”\n', '" \n', '” \n'];
 
 const STOPWORDS = new Set(`a an the and or but if then so of to in on at by for with from into onto as is are was were be been being am
 i me my mine you your yours he him his she her hers it its we us our they them their this that these those there here what which who
@@ -323,7 +329,8 @@ function quietOrder() {
         if (narration.split(/(?<=[.!?])\s+/).some(hasHerSpeaking)) return null;
         if (SHUSH_RE.test(spoken) || SHUSH_SPOKEN_RE.test(spoken) || SHUSH_RE.test(narration)) {
             // quote the order itself, not whatever the message opened with
-            const order = spoken.split(/(?<=[.!?])\s+/).find(x => SHUSH_RE.test(x) || SHUSH_SPOKEN_RE.test(x)) || '';
+            const lines = text.replace(/\*[^*]*\*/g, '\n').split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean);
+            const order = lines.find(x => SHUSH_RE.test(x) || SHUSH_SPOKEN_RE.test(x)) || '';
             return { by: m.name || 'They', words: order.length > 80 ? order.slice(0, 80).replace(/\s+\S*$/, '') + '…' : order };
         }
         if (/[a-z]{2,}/i.test(spoken)) return null;
@@ -458,9 +465,9 @@ function onSettingsReady(params) {
     // Under a "shut up" she can't open a quote, so she can't say anything out loud. The note alone
     // was not enough: asked for her keys, she handed them over with a line. Put first, so a cap on
     // the number of banned strings never drops them.
-    const quiet = s.quietOrders && state.lastQuiet ? QUIET_BANS : [];
-    if (bans.length || quiet.length) params.banned_strings = [...new Set([...quiet, ...(params.banned_strings || []), ...bans])];
-    state.lastBans = [...quiet, ...bans];
+    const first = [...(s.quietOrders && state.lastQuiet ? QUIET_BANS : []), ...(s.speechEnds ? SPEECH_END_BANS : [])];
+    if (bans.length || first.length) params.banned_strings = [...new Set([...first, ...(params.banned_strings || []), ...bans])];
+    state.lastBans = [...first, ...bans];
     log('bans', bans);
 }
 
@@ -671,6 +678,7 @@ function buildPanel() {
     <label class="checkbox_label"><input type="checkbox" id="stage_said"> Remind her what she already said and asked</label>
     <label class="checkbox_label"><input type="checkbox" id="stage_orders_on"> Pin ((orders)) and (OOC: orders) for the whole chat</label>
     <label class="checkbox_label"><input type="checkbox" id="stage_quiet"> After "shut up", keep her from talking to them until they speak to her</label>
+    <label class="checkbox_label"><input type="checkbox" id="stage_speechend"> End her reply with her speech: no new paragraph after a closing quote (phrase bans while she writes)</label>
     <label class="checkbox_label"><input type="checkbox" id="stage_feedback"> 👍 / 👎 under every reply (saved in the chat file)</label>
     <hr>
     <b>Pinned orders in this chat</b>
@@ -693,6 +701,7 @@ function buildPanel() {
     bind('stage_said', 'alreadySaid');
     bind('stage_orders_on', 'ordersEnabled');
     bind('stage_quiet', 'quietOrders');
+    bind('stage_speechend', 'speechEnds');
     bind('stage_feedback', 'feedback');
     bind('stage_debug', 'debug');
     document.getElementById('stage_scope_toggle').addEventListener('click', () => {

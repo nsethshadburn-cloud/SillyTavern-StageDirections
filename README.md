@@ -18,6 +18,10 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 - Like the echo bans, this works while she writes: she picks another way to go on, and nothing is removed.
 - It is per character, so other characters using the same sampler preset keep their own style.
 
+**Her speech ends the reply (on by default)**
+- Asks KoboldCpp not to start a new line right after a closing quote mark. Her replies kept running narration, speech, narration, speech in four short paragraphs; with this, a paragraph of speech is the last one, and she stops there or keeps talking.
+- A quote inside *narration* (`*He said "not a sound."*`) ends in `"*`, so it is not affected.
+
 **What she already said**
 - A short note lists how each thing she said out loud in her last 5 replies began, and the questions she asked (including "I want to know…" and "tell me…").
 - This is so she moves on instead of making the same point, conclusion or question again. When she has nothing new to say, the note lets the reply be what she does and thinks, without speech.
