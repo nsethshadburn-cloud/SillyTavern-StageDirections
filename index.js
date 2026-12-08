@@ -27,6 +27,7 @@ const DEFAULTS = Object.freeze({
     alreadySaidCount: 5,
     ordersEnabled: true,
     ordersDepth: 0,
+    feedback: true,           // 👍 / 👎 under every reply, saved in the chat file
     debug: false,
 });
 
@@ -208,29 +209,32 @@ function openers(replies) {
 }
 
 /**
- * What she has already said in her last few replies, newest first: the opening of each speech,
- * plus every question she asked anywhere in it. Asking the same question again is the most
- * common way the model goes round in circles, and those questions sit mid-paragraph.
+ * What she has already said in her last few replies, newest first: the opening of each thing she
+ * said out loud (a reply often makes two or three points, one per quoted paragraph, and the
+ * second one is as likely to come back as the first), plus every question she asked anywhere in
+ * it. Asking the same question again is the most common way the model goes round in circles.
  */
 function saidLines(replies, count) {
     const out = [];
     const clip = s => (s.length > 140 ? s.slice(0, 140).replace(/\s+\S*$/, '') + '…' : s);
     const seen = new Set();
     const push = s => { const k = s.toLowerCase(); if (s.length >= 8 && !seen.has(k)) { seen.add(k); out.push(s); } };
+    const sentencesOf = text => text.replace(/[*_"“”]/g, '').split(/(?<=[.!?…])\s+/).map(s => s.trim()).filter(Boolean);
     for (const r of replies.slice(0, count)) {
         // everything she said out loud, wherever it sits: its own paragraph, or quoted inside narration
         const speech = [...String(r).matchAll(/["“]([^"“”]{2,})["”]/g)].map(m => m[1].trim()).filter(Boolean);
-        if (!speech.length) continue;
-        const body = speech.join(' ').replace(/[*_"“”]/g, '');
-        const sentences = body.split(/(?<=[.!?…])\s+/).map(s => s.trim()).filter(Boolean);
-        // the opening, long enough to carry a point ("Cade. No." alone says nothing)
-        let n = 1;
-        while (n < Math.min(3, sentences.length) && sentences.slice(0, n).join(' ').length < 50) n++;
-        push(clip(sentences.slice(0, n).join(' ')));
-        // a question can also come as a demand: "I want to know if she's alive."
-        for (const q of sentences.slice(n).filter(s => s.endsWith('?') || ASKING_RE.test(s)).slice(0, 3)) push(clip(q));
+        for (const said of speech.slice(0, 3)) {
+            const sentences = sentencesOf(said);
+            if (!sentences.length) continue;
+            // the opening, long enough to carry a point ("Cade. No." alone says nothing)
+            let n = 1;
+            while (n < Math.min(3, sentences.length) && sentences.slice(0, n).join(' ').length < 50) n++;
+            push(clip(sentences.slice(0, n).join(' ')));
+            // a question can also come as a demand: "I want to know if she's alive."
+            for (const q of sentences.slice(n).filter(s => s.endsWith('?') || ASKING_RE.test(s)).slice(0, 2)) push(clip(q));
+        }
     }
-    return out.slice(0, 14);
+    return out.slice(0, 16);
 }
 
 function refreshAlreadySaid(excludeIndex = -1) {
@@ -240,7 +244,7 @@ function refreshAlreadySaid(excludeIndex = -1) {
     if (s.enabled && s.alreadySaid && inScope()) {
         const lines = saidLines(recentReplies(excludeIndex), s.alreadySaidCount);
         if (lines.length) {
-            text = `[${c.name2} already said and asked these in her last replies. Everyone heard her, even if nobody answered: she doesn't say them again to anyone, circle back to them in other words, or re-ask these questions. She says something new, or does something instead: when she has nothing new to say, the reply is narration only.\n`
+            text = `[${c.name2} already said and asked these in her last replies. Everyone heard her, even if nobody answered: she doesn't say them again to anyone, circle back to them in other words, re-ask these questions or restate these conclusions. She says something new, or does something instead: when she has nothing new to say, she says nothing, and the reply is what she does and thinks.\n`
                 + lines.map(l => `- "${l}"`).join('\n') + ']';
         }
     }
@@ -386,6 +390,109 @@ async function onMessageSent(index) {
     }
 }
 
+// ---------------------------------------------------------------- feedback buttons
+//
+// 👍 / 👎 under each of the characters' replies, one vote per swipe, with an optional "why" after a
+// 👎. Votes are kept on the message itself (message.feedback, keyed by swipe number), so they are
+// saved in the chat file and travel with it when the chat is exported. Nothing reads them back to
+// change a reply: they are the player's notes on what works and what doesn't.
+
+const FEEDBACK_CSS = `
+.sd-fb { display: flex; gap: 6px; align-items: center; margin-top: 4px; opacity: .4; font-size: .8em; }
+.sd-fb:hover, .sd-fb.sd-voted { opacity: .9; }
+.sd-fb button { background: none; border: none; padding: 0 2px; margin: 0; cursor: pointer; filter: grayscale(1); font-size: 1em; line-height: 1.4; }
+.sd-fb button.sd-on { filter: none; }
+.sd-fb .sd-fb-why { flex: 1; max-width: 26em; min-height: 0; height: 1.9em; font-size: .95em; padding: 0 6px; margin: 0; }
+`;
+
+/** The vote on the version of message `m` now showing, or null. */
+function feedbackOf(m) {
+    const f = m?.feedback?.[String(m.swipe_id ?? 0)];
+    if (!f) return null;
+    // a deleted swipe shifts the numbers of the ones after it: only trust a vote whose text still matches
+    return f.start && !String(m.mes || '').startsWith(f.start) ? null : f;
+}
+
+function renderFeedback() {
+    const s = settings();
+    const c = ctx();
+    for (const el of document.querySelectorAll('#chat .mes')) {
+        const m = c.chat[Number(el.getAttribute('mesid'))];
+        let box = el.querySelector('.sd-fb');
+        if (!(s.enabled && s.feedback && m && !m.is_user && !m.is_system)) { box?.remove(); continue; }
+        if (!box) {
+            box = document.createElement('div');
+            box.className = 'sd-fb';
+            box.innerHTML = '<button type="button" class="sd-fb-up" title="This reply works">👍</button>'
+                + '<button type="button" class="sd-fb-down" title="This reply is bad">👎</button>'
+                + '<input class="sd-fb-why text_pole" placeholder="why? (optional)" maxlength="300">';
+            const text = el.querySelector('.mes_text');
+            if (text?.parentElement) text.parentElement.insertBefore(box, text.nextSibling);
+            else el.append(box);
+        }
+        const f = feedbackOf(m);
+        box.classList.toggle('sd-voted', !!f);
+        box.querySelector('.sd-fb-up').classList.toggle('sd-on', f?.vote === 'up');
+        box.querySelector('.sd-fb-down').classList.toggle('sd-on', f?.vote === 'down');
+        const why = box.querySelector('.sd-fb-why');
+        why.style.display = f?.vote === 'down' ? '' : 'none';
+        if (document.activeElement !== why) why.value = f?.note || '';
+    }
+}
+
+function messageOf(el) {
+    const c = ctx();
+    const m = c.chat[Number(el.closest('.mes')?.getAttribute('mesid'))];
+    return m && !m.is_user ? m : null;
+}
+
+async function vote(el, kind) {
+    const m = messageOf(el);
+    if (!m) return;
+    const key = String(m.swipe_id ?? 0);
+    m.feedback ??= {};
+    const was = feedbackOf(m);
+    // clicking the same thumb again takes the vote back
+    if (was?.vote === kind) delete m.feedback[key];
+    else m.feedback[key] = { vote: kind, note: kind === 'down' ? (was?.note || '') : '', at: new Date().toISOString(), start: String(m.mes || '').slice(0, 40) };
+    renderFeedback();
+    if (kind === 'down' && m.feedback[key]) el.closest('.sd-fb')?.querySelector('.sd-fb-why')?.focus();
+    await ctx().saveChat();
+}
+
+async function saveWhy(input) {
+    const m = messageOf(input);
+    const f = feedbackOf(m);
+    if (!f || f.note === input.value.trim()) return;
+    f.note = input.value.trim();
+    await ctx().saveChat();
+}
+
+function initFeedback() {
+    if (!document.getElementById('sd-fb-style')) {
+        const style = document.createElement('style');
+        style.id = 'sd-fb-style';
+        style.textContent = FEEDBACK_CSS;
+        document.head.append(style);
+    }
+    if (!state.feedbackBound) {
+        state.feedbackBound = true;
+        document.addEventListener('click', e => {
+            const b = e.target instanceof Element ? e.target.closest('.sd-fb button') : null;
+            if (!b) return;
+            e.stopPropagation();
+            vote(b, b.classList.contains('sd-fb-up') ? 'up' : 'down').catch(err => console.error('[StageDirections] vote', err));
+        }, true);
+        document.addEventListener('change', e => {
+            if (e.target instanceof Element && e.target.classList.contains('sd-fb-why')) saveWhy(e.target).catch(err => console.error('[StageDirections] why', err));
+        });
+        document.addEventListener('keydown', e => {
+            if (e.target instanceof Element && e.target.classList.contains('sd-fb-why') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+        });
+    }
+    renderFeedback();
+}
+
 // ---------------------------------------------------------------- slash commands
 
 function registerCommands() {
@@ -461,6 +568,7 @@ function buildPanel() {
     <label class="checkbox_label"><input type="checkbox" id="stage_openers"> Steer her away from opening replies the same way</label>
     <label class="checkbox_label"><input type="checkbox" id="stage_said"> Remind her what she already said and asked</label>
     <label class="checkbox_label"><input type="checkbox" id="stage_orders_on"> Pin ((orders)) and (OOC: orders) for the whole chat</label>
+    <label class="checkbox_label"><input type="checkbox" id="stage_feedback"> 👍 / 👎 under every reply (saved in the chat file)</label>
     <hr>
     <b>Pinned orders in this chat</b>
     <div id="stage_orders_list"></div>
@@ -472,7 +580,7 @@ function buildPanel() {
     const bind = (id, key) => {
         const el = document.getElementById(id);
         el.checked = !!s[key];
-        el.addEventListener('change', () => { settings()[key] = el.checked; ctx().saveSettingsDebounced(); refreshOrdersPrompt(); renderScope(); });
+        el.addEventListener('change', () => { settings()[key] = el.checked; ctx().saveSettingsDebounced(); refreshOrdersPrompt(); renderScope(); renderFeedback(); });
     };
     bind('stage_enabled', 'enabled');
     bind('stage_all', 'allCharacters');
@@ -481,6 +589,7 @@ function buildPanel() {
     bind('stage_openers', 'openerBans');
     bind('stage_said', 'alreadySaid');
     bind('stage_orders_on', 'ordersEnabled');
+    bind('stage_feedback', 'feedback');
     bind('stage_debug', 'debug');
     document.getElementById('stage_scope_toggle').addEventListener('click', () => {
         const av = currentAvatar(); if (!av) return;
@@ -510,6 +619,11 @@ function init() {
         [ev.MESSAGE_SENT, onMessageSent],
         [ev.CHAT_CHANGED, () => { refreshOrdersPrompt(); refreshAlreadySaid(); renderScope(); }],
     ];
+    // the thumbs follow every change to what's on screen; the DOM settles a moment after the event
+    const laterFeedback = () => setTimeout(renderFeedback, 50);
+    for (const name of ['CHARACTER_MESSAGE_RENDERED', 'MESSAGE_SWIPED', 'CHAT_CHANGED', 'MORE_MESSAGES_LOADED', 'MESSAGE_UPDATED', 'MESSAGE_EDITED', 'MESSAGE_DELETED']) {
+        if (ev[name]) state.handlers.push([ev[name], laterFeedback]);
+    }
     // SillyTavern awaits listeners one after another, so an extension that waits on a popup
     // (MemoryBooks asking for a lorebook, say) would hold everything behind it. Orders are read
     // before anyone else sees the player's message, so they are pinned before the reply starts.
@@ -518,11 +632,12 @@ function init() {
         if (first.has(name) && typeof c.eventSource.makeFirst === 'function') c.eventSource.makeFirst(name, fn);
         else c.eventSource.on(name, fn);
     }
-    state.api = { repeatedPhrases, openers, openerWithoutName, extractOrders, addOrder, removeOrder, settings, recentReplies, storyNames, saidLines };
+    state.api = { repeatedPhrases, openers, openerWithoutName, extractOrders, addOrder, removeOrder, settings, recentReplies, storyNames, saidLines, feedbackOf, renderFeedback };
     settings();
     if (!state.commands) { registerCommands(); state.commands = true; }
     buildPanel();
     refreshOrdersPrompt();
+    initFeedback();
     log('ready');
 }
 

@@ -19,8 +19,13 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 - It is per character, so other characters using the same sampler preset keep their own style.
 
 **What she already said**
-- A short note lists the opening of what she said, and the questions she asked (including "I want to know…" and "tell me…"), in her last 5 replies.
-- This is so she moves on instead of making the same point or asking the same question again. When she has nothing new to say, the note lets the reply be narration only.
+- A short note lists how each thing she said out loud in her last 5 replies began, and the questions she asked (including "I want to know…" and "tell me…").
+- This is so she moves on instead of making the same point, conclusion or question again. When she has nothing new to say, the note lets the reply be what she does and thinks, without speech.
+
+**👍 / 👎 under every reply**
+- Small thumbs under each of the characters' replies. Each swipe has its own vote, and clicking the same thumb again takes it back.
+- After a 👎, an optional "why?" box appears. Type a few words and press Enter.
+- Votes are saved in the chat file (in the message's `feedback` field, keyed by swipe number), so an exported chat carries them. Nothing reads them back to change a reply: they are notes for whoever tunes the character.
 
 **Player orders that stick**
 - Write an instruction in `((double parentheses))`, `(OOC: ...)` or `[OOC ...]`, or send a message that is only `[...]`, and it is pinned into the prompt right before the reply.
@@ -30,7 +35,7 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 
 ## Settings
 
-Everything is in **Extensions → Stage Directions**: on/off, which characters, each feature on its own, the list of pinned orders, and a debug log.
+Everything is in **Extensions → Stage Directions**: on/off, which characters, each feature on its own (the thumbs included), the list of pinned orders, and a debug log.
 
 ## Install
 
