@@ -51,6 +51,9 @@ const SPEECH_END_BANS = ['"\n', '”\n', '" \n', '” \n'];
 // thought; no phrase ban can tell the third paragraph from the second. With this the model carries
 // on in the second paragraph or stops: nothing is cut.
 const TWO_PARAGRAPHS = 'root ::= para ("\\n\\n" para)?\npara ::= [^\\n]+';
+// Where the model meant to break off into a third paragraph, it ended the second mid-thought on a
+// dash ("every word they type, every—*"). With these banned it finishes the sentence.
+const TWO_PARAGRAPH_BANS = ['—*', '–*', '-*'];
 
 const STOPWORDS = new Set(`a an the and or but if then so of to in on at by for with from into onto as is are was were be been being am
 i me my mine you your yours he him his she her hers it its we us our they them their this that these those there here what which who
@@ -480,7 +483,7 @@ function onSettingsReady(params) {
     // the number of banned strings never drops them.
     // the body parts the already-said note names: the note alone didn't stop "the zip ties dig into her wrists"
     const body = (s.alreadySaid ? state.lastBody || [] : []).flatMap(p => [p, p[0].toUpperCase() + p.slice(1)]);
-    const first = [...(s.quietOrders && state.lastQuiet ? QUIET_BANS : []), ...(s.speechEnds ? SPEECH_END_BANS : []), ...body];
+    const first = [...(s.quietOrders && state.lastQuiet ? QUIET_BANS : []), ...(s.speechEnds ? SPEECH_END_BANS : []), ...(s.twoParagraphs ? TWO_PARAGRAPH_BANS : []), ...body];
     if (bans.length || first.length) params.banned_strings = [...new Set([...first, ...(params.banned_strings || []), ...bans])];
     // a grammar the user set in SillyTavern themselves is left alone
     if (s.twoParagraphs && !params.grammar && !params.grammar_string) params.grammar = params.grammar_string = TWO_PARAGRAPHS;

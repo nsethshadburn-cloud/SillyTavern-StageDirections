@@ -26,6 +26,7 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 - Sends KoboldCpp a tiny grammar (`root ::= para ("\n\n" para)?`) that it follows while it writes: one or two paragraphs, never a third. When the model would start a third, it carries on in the second or stops. Nothing is cut afterwards.
 - Silent replies needed this: they ran four or five short paragraphs, all opening with an asterisk, ending on a one-line thought, and no phrase ban can tell a third paragraph from a second.
 - A grammar you set in SillyTavern yourself is left alone.
+- Where the model meant to break off into a third paragraph, it tended to end the second mid-thought on a dash ("every word they type, every—*"), so a dash right before a closing asterisk is phrase-banned too.
 
 **What she already said**
 - A short note lists how each thing she said out loud in her last 5 replies began, and the questions she asked (including "I want to know…" and "tell me…").
