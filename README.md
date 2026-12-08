@@ -22,6 +22,11 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 - Asks KoboldCpp not to start a new line right after a closing quote mark. Her replies kept running narration, speech, narration, speech in four short paragraphs; with this, a paragraph of speech is the last one, and she stops there or keeps talking.
 - A quote inside *narration* (`*He said "not a sound."*`) ends in `"*`, so it is not affected.
 
+**At most two paragraphs (on by default)**
+- Sends KoboldCpp a tiny grammar (`root ::= para ("\n\n" para)?`) that it follows while it writes: one or two paragraphs, never a third. When the model would start a third, it carries on in the second or stops. Nothing is cut afterwards.
+- Silent replies needed this: they ran four or five short paragraphs, all opening with an asterisk, ending on a one-line thought, and no phrase ban can tell a third paragraph from a second.
+- A grammar you set in SillyTavern yourself is left alone.
+
 **What she already said**
 - A short note lists how each thing she said out loud in her last 5 replies began, and the questions she asked (including "I want to know…" and "tell me…").
 - This is so she moves on instead of making the same point, conclusion or question again. When she has nothing new to say, the note lets the reply be what she does and thinks, without speech.

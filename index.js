@@ -30,6 +30,7 @@ const DEFAULTS = Object.freeze({
     feedback: true,           // 👍 / 👎 under every reply, saved in the chat file
     quietOrders: true,        // after "shut up", a note keeps her from talking to them until they speak to her
     speechEnds: true,         // phrase-ban a new paragraph right after a closing quote, so her speech ends the reply
+    twoParagraphs: true,      // a grammar for KoboldCpp: one or two paragraphs, no third
     debug: false,
 });
 
@@ -44,6 +45,12 @@ const TAG_BANS = ['" *', '"*', '* "', '*"'];
 // four short paragraphs; banned, the speech is the last paragraph and she stops there or keeps
 // talking. A quote inside *narration* ends in '"*', so it is not touched.
 const SPEECH_END_BANS = ['"\n', '”\n', '" \n', '” \n'];
+
+// One or two paragraphs and no third, as a GBNF grammar KoboldCpp follows while it writes. Silent
+// replies ran four or five short paragraphs, each opening with an asterisk, ending on a one-line
+// thought; no phrase ban can tell the third paragraph from the second. With this the model carries
+// on in the second paragraph or stops: nothing is cut.
+const TWO_PARAGRAPHS = 'root ::= para ("\\n\\n" para)?\npara ::= [^\\n]+';
 
 const STOPWORDS = new Set(`a an the and or but if then so of to in on at by for with from into onto as is are was were be been being am
 i me my mine you your yours he him his she her hers it its we us our they them their this that these those there here what which who
@@ -475,6 +482,8 @@ function onSettingsReady(params) {
     const body = (s.alreadySaid ? state.lastBody || [] : []).flatMap(p => [p, p[0].toUpperCase() + p.slice(1)]);
     const first = [...(s.quietOrders && state.lastQuiet ? QUIET_BANS : []), ...(s.speechEnds ? SPEECH_END_BANS : []), ...body];
     if (bans.length || first.length) params.banned_strings = [...new Set([...first, ...(params.banned_strings || []), ...bans])];
+    // a grammar the user set in SillyTavern themselves is left alone
+    if (s.twoParagraphs && !params.grammar && !params.grammar_string) params.grammar = params.grammar_string = TWO_PARAGRAPHS;
     state.lastBans = [...first, ...bans];
     log('bans', bans);
 }
@@ -687,6 +696,7 @@ function buildPanel() {
     <label class="checkbox_label"><input type="checkbox" id="stage_orders_on"> Pin ((orders)) and (OOC: orders) for the whole chat</label>
     <label class="checkbox_label"><input type="checkbox" id="stage_quiet"> After "shut up", keep her from talking to them until they speak to her</label>
     <label class="checkbox_label"><input type="checkbox" id="stage_speechend"> End her reply with her speech: no new paragraph after a closing quote (phrase bans while she writes)</label>
+    <label class="checkbox_label"><input type="checkbox" id="stage_twoparas"> At most two paragraphs (a grammar KoboldCpp follows while she writes)</label>
     <label class="checkbox_label"><input type="checkbox" id="stage_feedback"> 👍 / 👎 under every reply (saved in the chat file)</label>
     <hr>
     <b>Pinned orders in this chat</b>
@@ -710,6 +720,7 @@ function buildPanel() {
     bind('stage_orders_on', 'ordersEnabled');
     bind('stage_quiet', 'quietOrders');
     bind('stage_speechend', 'speechEnds');
+    bind('stage_twoparas', 'twoParagraphs');
     bind('stage_feedback', 'feedback');
     bind('stage_debug', 'debug');
     document.getElementById('stage_scope_toggle').addEventListener('click', () => {
