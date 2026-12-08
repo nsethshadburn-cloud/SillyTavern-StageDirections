@@ -28,6 +28,7 @@ const DEFAULTS = Object.freeze({
     ordersEnabled: true,
     ordersDepth: 0,
     feedback: true,           // 👍 / 👎 under every reply, saved in the chat file
+    quietOrders: true,        // after "shut up", a note keeps her from talking to them until they speak to her
     debug: false,
 });
 
@@ -48,6 +49,10 @@ gonna want know think right now even still back off about through around because
 
 // A sentence that asks without a question mark.
 const ASKING_RE = /\b(i (want|need) to know|tell me|i'?m asking|answer me)\b/i;
+// The player's character telling her to be quiet. "shut u-" covers a line cut off mid-word.
+const SHUSH_RE = /\b(shut (it|u|your)|be quiet|keep quiet|stay quiet|quiet down|keep (your|that) (mouth|trap) shut|not (a|one) (word|sound|peep)|stop talking|zip it|hush|(make|making) (a|any) (sound|noise)|(don'?t|do not) (scream|speak|talk|say a word|make a sound))/i;
+// The player's narration having her speak: "she can't help but ask him", "Judy whispers".
+const SPEAKS_RE = /\b(ask|asks|asking|say|says|saying|tell|tells|speak|speaks|whisper|whispers|shout|shouts|yell|yells|call|calls|scream|screams|answer|answers|reply|replies|plead|pleads|beg|begs)\b/i;
 
 // Order text that sounds like a rule for the rest of the chat rather than a one-time request.
 const STANDING_RE = /\b(from now on|stop|don'?t|do not|never|always|keep|no more|quit|remember|avoid|make sure|every (time|reply|message|turn)|any ?more|less|more|shorter|longer|stay|only)\b/i;
@@ -252,6 +257,47 @@ function refreshAlreadySaid(excludeIndex = -1) {
     state.lastSaid = text;
 }
 
+/**
+ * Whether she is under a "shut up" right now, and who said it. The order stands from the player's
+ * message that gave it until a later player message says something else out loud (text outside
+ * *asterisks*) or narrates her speaking. Messages of pure narration ("he keeps driving") leave it
+ * standing. Only the player's messages are read: her own replies never lift it.
+ */
+function quietOrder() {
+    const c = ctx();
+    const first = String(c.name2 || '').split(/\s+/)[0];
+    const herRe = new RegExp(`\\b(she|${first.replace(/[^\w]/g, '') || 'she'})\\b`, 'i');
+    let seen = 0;
+    for (let i = c.chat.length - 1; i >= 0 && seen < 8; i--) {
+        const m = c.chat[i];
+        if (!m?.is_user || m.is_system) continue;
+        seen++;
+        const text = String(m.mes || '');
+        const narration = [...text.matchAll(/\*([^*]+)\*/g)].map(x => x[1]).join(' ');
+        const spoken = text.replace(/\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').trim();
+        // the player narrating her speaking lifts it: what the player narrates happens
+        if (narration.split(/(?<=[.!?])\s+/).some(s => herRe.test(s) && SPEAKS_RE.test(s.slice(s.search(herRe))))) return null;
+        if (SHUSH_RE.test(spoken) || SHUSH_RE.test(narration)) return { by: m.name || 'They', words: spoken.slice(0, 60) };
+        if (/[a-z]{2,}/i.test(spoken)) return null;
+    }
+    return null;
+}
+
+function refreshQuiet() {
+    const c = ctx();
+    const s = settings();
+    let text = '';
+    if (s.enabled && s.quietOrders && inScope()) {
+        const q = quietOrder();
+        if (q) {
+            const said = q.words ? ` ("${q.words}")` : '';
+            text = `[${q.by} told ${c.name2} to keep quiet${said}, and has not spoken to her since. She says nothing out loud to ${q.by}: no pleading, warning, bargaining or questions, not even in a whisper. Her reply is what she does and notices, then her thoughts in *asterisks*, in her own first-person voice.]`;
+        }
+    }
+    c.setExtensionPrompt(`${MODULE}_quiet`, text, IN_CHAT, 0, false, ROLE_SYSTEM);
+    state.lastQuiet = text;
+}
+
 function recentReplies(excludeIndex) {
     const c = ctx();
     const s = settings();
@@ -341,6 +387,7 @@ function onGenerationStarted(type, _options, dryRun) {
     if (state.armed) {
         const c = ctx();
         refreshAlreadySaid(['swipe', 'regenerate'].includes(state.armed.type) ? c.chat.length - 1 : -1);
+        refreshQuiet();
     }
 }
 
@@ -568,6 +615,7 @@ function buildPanel() {
     <label class="checkbox_label"><input type="checkbox" id="stage_openers"> Steer her away from opening replies the same way</label>
     <label class="checkbox_label"><input type="checkbox" id="stage_said"> Remind her what she already said and asked</label>
     <label class="checkbox_label"><input type="checkbox" id="stage_orders_on"> Pin ((orders)) and (OOC: orders) for the whole chat</label>
+    <label class="checkbox_label"><input type="checkbox" id="stage_quiet"> After "shut up", keep her from talking to them until they speak to her</label>
     <label class="checkbox_label"><input type="checkbox" id="stage_feedback"> 👍 / 👎 under every reply (saved in the chat file)</label>
     <hr>
     <b>Pinned orders in this chat</b>
@@ -589,6 +637,7 @@ function buildPanel() {
     bind('stage_openers', 'openerBans');
     bind('stage_said', 'alreadySaid');
     bind('stage_orders_on', 'ordersEnabled');
+    bind('stage_quiet', 'quietOrders');
     bind('stage_feedback', 'feedback');
     bind('stage_debug', 'debug');
     document.getElementById('stage_scope_toggle').addEventListener('click', () => {
@@ -617,7 +666,7 @@ function init() {
         [ev.TEXT_COMPLETION_SETTINGS_READY, onSettingsReady],
         [ev.MESSAGE_RECEIVED, onMessageReceived],
         [ev.MESSAGE_SENT, onMessageSent],
-        [ev.CHAT_CHANGED, () => { refreshOrdersPrompt(); refreshAlreadySaid(); renderScope(); }],
+        [ev.CHAT_CHANGED, () => { refreshOrdersPrompt(); refreshAlreadySaid(); refreshQuiet(); renderScope(); }],
     ];
     // the thumbs follow every change to what's on screen; the DOM settles a moment after the event
     const laterFeedback = () => setTimeout(renderFeedback, 50);
@@ -632,7 +681,7 @@ function init() {
         if (first.has(name) && typeof c.eventSource.makeFirst === 'function') c.eventSource.makeFirst(name, fn);
         else c.eventSource.on(name, fn);
     }
-    state.api = { repeatedPhrases, openers, openerWithoutName, extractOrders, addOrder, removeOrder, settings, recentReplies, storyNames, saidLines, feedbackOf, renderFeedback };
+    state.api = { repeatedPhrases, openers, openerWithoutName, extractOrders, addOrder, removeOrder, settings, recentReplies, storyNames, saidLines, feedbackOf, renderFeedback, quietOrder };
     settings();
     if (!state.commands) { registerCommands(); state.commands = true; }
     buildPanel();
