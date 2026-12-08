@@ -52,7 +52,9 @@ const ASKING_RE = /\b(i (want|need) to know|tell me|i'?m asking|answer me)\b/i;
 // The player's character telling her to be quiet. "shut u-" covers a line cut off mid-word.
 const SHUSH_RE = /\b(shut (it|u|your)|be quiet|keep quiet|stay quiet|quiet down|keep (your|that) (mouth|trap) shut|not (a|one) (word|sound|peep)|stop talking|zip it|hush|(make|making) (a|any) (sound|noise)|(don'?t|do not) (scream|speak|talk|say a word|make a sound))/i;
 // The player's narration having her speak: "she can't help but ask him", "Judy whispers".
-const SPEAKS_RE = /\b(ask|asks|asking|say|says|saying|tell|tells|speak|speaks|whisper|whispers|shout|shouts|yell|yells|call|calls|scream|screams|answer|answers|reply|replies|plead|pleads|beg|begs)\b/i;
+const SPEAKS_RE = /\b(ask|asks|asking|say|says|saying|tell|tells|speak|speaks|whisper|whispers|shout|shouts|yell|yells|calls? out|scream|screams|answer|answers|reply|replies|plead|pleads|beg|begs)\b/i;
+// "she can tell they won't stop" is knowing, not speaking
+const KNOWS_RE = /\b(can|could|can'?t|couldn'?t|cant|couldnt) tell\b/gi;
 
 // Order text that sounds like a rule for the rest of the chat rather than a one-time request.
 const STANDING_RE = /\b(from now on|stop|don'?t|do not|never|always|keep|no more|quit|remember|avoid|make sure|every (time|reply|message|turn)|any ?more|less|more|shorter|longer|stay|only)\b/i;
@@ -276,7 +278,8 @@ function quietOrder() {
         const narration = [...text.matchAll(/\*([^*]+)\*/g)].map(x => x[1]).join(' ');
         const spoken = text.replace(/\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').trim();
         // the player narrating her speaking lifts it: what the player narrates happens
-        if (narration.split(/(?<=[.!?])\s+/).some(s => herRe.test(s) && SPEAKS_RE.test(s.slice(s.search(herRe))))) return null;
+        const hasHerSpeaking = s => { const t = s.replace(KNOWS_RE, ''); return herRe.test(t) && SPEAKS_RE.test(t.slice(t.search(herRe))); };
+        if (narration.split(/(?<=[.!?])\s+/).some(hasHerSpeaking)) return null;
         if (SHUSH_RE.test(spoken) || SHUSH_RE.test(narration)) return { by: m.name || 'They', words: spoken.slice(0, 60) };
         if (/[a-z]{2,}/i.test(spoken)) return null;
     }
