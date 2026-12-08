@@ -274,7 +274,9 @@ function quietOrder() {
         const m = c.chat[i];
         if (!m?.is_user || m.is_system) continue;
         seen++;
-        const text = String(m.mes || '');
+        let text = String(m.mes || '');
+        // an asterisk left open ("*they walk right past their hiding spot(") still opens narration
+        if ((text.match(/\*/g) || []).length % 2) text += '*';
         const narration = [...text.matchAll(/\*([^*]+)\*/g)].map(x => x[1]).join(' ');
         const spoken = text.replace(/\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').trim();
         // the player narrating her speaking lifts it: what the player narrates happens
