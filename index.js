@@ -60,8 +60,12 @@ const SHUSH_RE = /\b(shut (it|u|your)|be quiet|keep quiet|stay quiet|quiet down|
 // Only in what the player's character says out loud, where "quiet" is an order: "sit back here
 // real nice and quiet", "Quiet now, officer", "Quiet!". Narration like "they lie quiet" is left out.
 const SHUSH_SPOKEN_RE = /\b(be|stay|keep|sit|stand|lie|lay|act)((\s+(real|really|nice|and|very|super|good|so|all|right|back|here|there|down|still|you|totally|dead))*)\s+quiet\b|\bquiet now\b|(^|[.!?]\s+)quiet\s*[.!,]/i;
-// Quote marks, banned while she is under a "shut up".
-const QUIET_BANS = ['"', '“', '”'];
+// Banned while she is under a "shut up": quote marks; a paragraph that doesn't open with an asterisk
+// (with quotes banned, she wrote "She speaks quietly." and then her line as plain text); and saying
+// that she speaks.
+const QUIET_BANS = ['"', '“', '”',
+    ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l => `\n\n${l}`),
+    'she speaks', 'she says', 'she whispers', 'she murmurs', 'she answers', 'she replies', 'she asks'];
 // The player's narration having her speak: "she can't help but ask him", "Judy whispers".
 const SPEAKS_RE = /\b(ask|asks|asking|say|says|saying|tell|tells|speak|speaks|whisper|whispers|shout|shouts|yell|yells|calls? out|scream|screams|answer|answers|reply|replies|plead|pleads|beg|begs)\b/i;
 // "she can tell they won't stop" is knowing, not speaking
@@ -346,7 +350,7 @@ function refreshQuiet() {
         const q = quietOrder();
         if (q) {
             const said = q.words ? ` ("${q.words}")` : '';
-            text = `[${q.by} told ${c.name2} to keep quiet${said}, and has not spoken to her since. She says nothing out loud to ${q.by}: no pleading, warning, bargaining or questions, not even in a whisper. Her reply is two paragraphs: what she does and notices, then her thoughts in *asterisks*, in her own first-person voice, all in that one paragraph and nothing after it.]`;
+            text = `[${q.by} told ${c.name2} to keep quiet${said}, and has not spoken to her since. She says nothing out loud to ${q.by}: no pleading, warning, bargaining or questions, not even in a whisper, and a question from ${q.by} ("Got it?") gets a nod at most. Her reply is two paragraphs: what she does and notices, then her thoughts in *asterisks*, in her own first-person voice, all in that one paragraph and nothing after it.]`;
         }
     }
     c.setExtensionPrompt(`${MODULE}_quiet`, text, IN_CHAT, 0, false, ROLE_SYSTEM);
