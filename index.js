@@ -54,6 +54,8 @@ const SHUSH_RE = /\b(shut (it|u|your)|be quiet|keep quiet|stay quiet|quiet down|
 // Only in what the player's character says out loud, where "quiet" is an order: "sit back here
 // real nice and quiet", "Quiet now, officer", "Quiet!". Narration like "they lie quiet" is left out.
 const SHUSH_SPOKEN_RE = /\b(be|stay|keep|sit|stand|lie|lay|act)((\s+(real|really|nice|and|very|super|good|so|all|right|back|here|there|down|still|you|totally|dead))*)\s+quiet\b|\bquiet now\b|(^|[.!?]\s+)quiet\s*[.!,]/i;
+// Quote marks, banned while she is under a "shut up".
+const QUIET_BANS = ['"', '“', '”'];
 // The player's narration having her speak: "she can't help but ask him", "Judy whispers".
 const SPEAKS_RE = /\b(ask|asks|asking|say|says|saying|tell|tells|speak|speaks|whisper|whispers|shout|shouts|yell|yells|calls? out|scream|screams|answer|answers|reply|replies|plead|pleads|beg|begs)\b/i;
 // "she can tell they won't stop" is knowing, not speaking
@@ -319,7 +321,11 @@ function quietOrder() {
         // the player narrating her speaking lifts it: what the player narrates happens
         const hasHerSpeaking = s => { const t = s.replace(KNOWS_RE, ''); return herRe.test(t) && SPEAKS_RE.test(t.slice(t.search(herRe))); };
         if (narration.split(/(?<=[.!?])\s+/).some(hasHerSpeaking)) return null;
-        if (SHUSH_RE.test(spoken) || SHUSH_SPOKEN_RE.test(spoken) || SHUSH_RE.test(narration)) return { by: m.name || 'They', words: spoken.slice(0, 60) };
+        if (SHUSH_RE.test(spoken) || SHUSH_SPOKEN_RE.test(spoken) || SHUSH_RE.test(narration)) {
+            // quote the order itself, not whatever the message opened with
+            const order = spoken.split(/(?<=[.!?])\s+/).find(x => SHUSH_RE.test(x) || SHUSH_SPOKEN_RE.test(x)) || '';
+            return { by: m.name || 'They', words: order.length > 80 ? order.slice(0, 80).replace(/\s+\S*$/, '') + '…' : order };
+        }
         if (/[a-z]{2,}/i.test(spoken)) return null;
     }
     return null;
@@ -449,8 +455,12 @@ function onSettingsReady(params) {
         bans.push(...echo, ...open);
         state.lastEcho = { echo, open };
     }
-    if (bans.length) params.banned_strings = [...new Set([...(params.banned_strings || []), ...bans])];
-    state.lastBans = bans;
+    // Under a "shut up" she can't open a quote, so she can't say anything out loud. The note alone
+    // was not enough: asked for her keys, she handed them over with a line. Put first, so a cap on
+    // the number of banned strings never drops them.
+    const quiet = s.quietOrders && state.lastQuiet ? QUIET_BANS : [];
+    if (bans.length || quiet.length) params.banned_strings = [...new Set([...quiet, ...(params.banned_strings || []), ...bans])];
+    state.lastBans = [...quiet, ...bans];
     log('bans', bans);
 }
 
