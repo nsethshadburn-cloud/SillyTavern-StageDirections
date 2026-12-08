@@ -290,6 +290,7 @@ function refreshAlreadySaid(excludeIndex = -1) {
     const c = ctx();
     const s = settings();
     let text = '';
+    state.lastBody = [];
     if (s.enabled && s.alreadySaid && inScope()) {
         const replies = recentReplies(excludeIndex);
         const lines = saidLines(replies, s.alreadySaidCount);
@@ -299,6 +300,7 @@ function refreshAlreadySaid(excludeIndex = -1) {
                 + lines.map(l => `- "${l}"`).join('\n') + ']');
         }
         const body = bodyRepeats(replies);
+        state.lastBody = body;
         if (body.length) {
             parts.push(`[Her last replies already dwelt on ${listOf(body)}. This reply leaves them out unless something new happens to them, and shows how she feels some other way.]`);
         }
@@ -469,7 +471,9 @@ function onSettingsReady(params) {
     // Under a "shut up" she can't open a quote, so she can't say anything out loud. The note alone
     // was not enough: asked for her keys, she handed them over with a line. Put first, so a cap on
     // the number of banned strings never drops them.
-    const first = [...(s.quietOrders && state.lastQuiet ? QUIET_BANS : []), ...(s.speechEnds ? SPEECH_END_BANS : [])];
+    // the body parts the already-said note names: the note alone didn't stop "the zip ties dig into her wrists"
+    const body = (s.alreadySaid ? state.lastBody || [] : []).flatMap(p => [p, p[0].toUpperCase() + p.slice(1)]);
+    const first = [...(s.quietOrders && state.lastQuiet ? QUIET_BANS : []), ...(s.speechEnds ? SPEECH_END_BANS : []), ...body];
     if (bans.length || first.length) params.banned_strings = [...new Set([...first, ...(params.banned_strings || []), ...bans])];
     state.lastBans = [...first, ...bans];
     log('bans', bans);
