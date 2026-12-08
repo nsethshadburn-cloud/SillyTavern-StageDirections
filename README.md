@@ -21,9 +21,10 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 **What she already said**
 - A short note lists how each thing she said out loud in her last 5 replies began, and the questions she asked (including "I want to know…" and "tell me…").
 - This is so she moves on instead of making the same point, conclusion or question again. When she has nothing new to say, the note lets the reply be what she does and thinks, without speech.
+- When two of her last three replies dwelt on the same part of her body ("her jaw still stings", "her jaw aches"), one more line names it, so the next reply shows how she feels some other way.
 
 **Quiet when told to be**
-- When the player's character tells her to shut up (or not to make a sound, stop talking…), a short note before each reply says she says nothing out loud to them: no pleading, warning or bargaining, just what she does and her thoughts.
+- When the player's character tells her to shut up (or not to make a sound, stop talking, "quiet now", "sit there nice and quiet"…), a short note before each reply says she says nothing out loud to them: no pleading, warning or bargaining, just what she does and her thoughts, in two paragraphs.
 - It holds through messages of pure narration ("he keeps driving") and lifts as soon as they say something else to her, or the player's narration has her speak ("she can't help but ask him…").
 - Only the player's messages are read for this. Her own replies never lift it.
 

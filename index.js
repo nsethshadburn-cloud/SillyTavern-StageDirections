@@ -51,6 +51,9 @@ gonna want know think right now even still back off about through around because
 const ASKING_RE = /\b(i (want|need) to know|tell me|i'?m asking|answer me)\b/i;
 // The player's character telling her to be quiet. "shut u-" covers a line cut off mid-word.
 const SHUSH_RE = /\b(shut (it|u|your)|be quiet|keep quiet|stay quiet|quiet down|keep (your|that) (mouth|trap) shut|not (a|one) (word|sound|peep)|stop talking|zip it|hush|(make|making) (a|any) (sound|noise)|(don'?t|do not) (scream|speak|talk|say a word|make a sound))/i;
+// Only in what the player's character says out loud, where "quiet" is an order: "sit back here
+// real nice and quiet", "Quiet now, officer", "Quiet!". Narration like "they lie quiet" is left out.
+const SHUSH_SPOKEN_RE = /\b(be|stay|keep|sit|stand|lie|lay|act)((\s+(real|really|nice|and|very|super|good|so|all|right|back|here|there|down|still|you|totally|dead))*)\s+quiet\b|\bquiet now\b|(^|[.!?]\s+)quiet\s*[.!,]/i;
 // The player's narration having her speak: "she can't help but ask him", "Judy whispers".
 const SPEAKS_RE = /\b(ask|asks|asking|say|says|saying|tell|tells|speak|speaks|whisper|whispers|shout|shouts|yell|yells|calls? out|scream|screams|answer|answers|reply|replies|plead|pleads|beg|begs)\b/i;
 // "she can tell they won't stop" is knowing, not speaking
@@ -244,16 +247,50 @@ function saidLines(replies, count) {
     return out.slice(0, 16);
 }
 
+// Her own body, as her replies describe it: "her jaw still stings", "her wrists ache".
+const BODY_RE = /\bher (?:own |left |right |bound |tied |aching |sore |good |bad )?(jaw|wrists?|ankles?|pulse|heart(?:beat)?|chest|throat|ears?|stomach|gut|breath(?:ing)?|lips?|ribs|spine|teeth|shoulders?|knees?|legs?|tail|nose|whiskers|palms?|fingers)\b/gi;
+
+/**
+ * The parts of her body that at least two of her last three replies dwelt on. The model reaches
+ * for the same ones every turn (her jaw stings, aches, throbs), and the reply reads as a rerun.
+ */
+function bodyRepeats(replies) {
+    const counts = new Map();
+    const shown = new Map();
+    for (const r of replies.slice(0, 3)) {
+        const found = new Set();
+        for (const m of String(r).matchAll(BODY_RE)) {
+            const word = m[1].toLowerCase();
+            const key = word.replace(/beat$|ing$/, '').replace(/s$/, '');
+            found.add(key);
+            if (!shown.has(key)) shown.set(key, word);
+        }
+        for (const k of found) counts.set(k, (counts.get(k) || 0) + 1);
+    }
+    return [...counts].filter(([, n]) => n >= 2).map(([k]) => `her ${shown.get(k)}`);
+}
+
+function listOf(items) {
+    return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
 function refreshAlreadySaid(excludeIndex = -1) {
     const c = ctx();
     const s = settings();
     let text = '';
     if (s.enabled && s.alreadySaid && inScope()) {
-        const lines = saidLines(recentReplies(excludeIndex), s.alreadySaidCount);
+        const replies = recentReplies(excludeIndex);
+        const lines = saidLines(replies, s.alreadySaidCount);
+        const parts = [];
         if (lines.length) {
-            text = `[${c.name2} already said and asked these in her last replies. Everyone heard her, even if nobody answered: she doesn't say them again to anyone, circle back to them in other words, re-ask these questions or restate these conclusions. She says something new, or does something instead: when she has nothing new to say, she says nothing, and the reply is what she does and thinks.\n`
-                + lines.map(l => `- "${l}"`).join('\n') + ']';
+            parts.push(`[${c.name2} already said and asked these in her last replies. Everyone heard her, even if nobody answered: she doesn't say them again to anyone, circle back to them in other words, re-ask these questions or restate these conclusions. She says something new, or does something instead: when she has nothing new to say, she says nothing, and the reply is what she does and thinks.\n`
+                + lines.map(l => `- "${l}"`).join('\n') + ']');
         }
+        const body = bodyRepeats(replies);
+        if (body.length) {
+            parts.push(`[Her last replies already dwelt on ${listOf(body)}. This reply leaves them out unless something new happens to them, and shows how she feels some other way.]`);
+        }
+        text = parts.join('\n');
     }
     c.setExtensionPrompt(`${MODULE}_said`, text, IN_CHAT, 0, false, ROLE_SYSTEM);
     state.lastSaid = text;
@@ -282,7 +319,7 @@ function quietOrder() {
         // the player narrating her speaking lifts it: what the player narrates happens
         const hasHerSpeaking = s => { const t = s.replace(KNOWS_RE, ''); return herRe.test(t) && SPEAKS_RE.test(t.slice(t.search(herRe))); };
         if (narration.split(/(?<=[.!?])\s+/).some(hasHerSpeaking)) return null;
-        if (SHUSH_RE.test(spoken) || SHUSH_RE.test(narration)) return { by: m.name || 'They', words: spoken.slice(0, 60) };
+        if (SHUSH_RE.test(spoken) || SHUSH_SPOKEN_RE.test(spoken) || SHUSH_RE.test(narration)) return { by: m.name || 'They', words: spoken.slice(0, 60) };
         if (/[a-z]{2,}/i.test(spoken)) return null;
     }
     return null;
@@ -296,7 +333,7 @@ function refreshQuiet() {
         const q = quietOrder();
         if (q) {
             const said = q.words ? ` ("${q.words}")` : '';
-            text = `[${q.by} told ${c.name2} to keep quiet${said}, and has not spoken to her since. She says nothing out loud to ${q.by}: no pleading, warning, bargaining or questions, not even in a whisper. Her reply is what she does and notices, then her thoughts in *asterisks*, in her own first-person voice.]`;
+            text = `[${q.by} told ${c.name2} to keep quiet${said}, and has not spoken to her since. She says nothing out loud to ${q.by}: no pleading, warning, bargaining or questions, not even in a whisper. Her reply is two paragraphs: what she does and notices, then her thoughts in *asterisks*, in her own first-person voice, all in that one paragraph and nothing after it.]`;
         }
     }
     c.setExtensionPrompt(`${MODULE}_quiet`, text, IN_CHAT, 0, false, ROLE_SYSTEM);
@@ -689,7 +726,7 @@ function init() {
         if (first.has(name) && typeof c.eventSource.makeFirst === 'function') c.eventSource.makeFirst(name, fn);
         else c.eventSource.on(name, fn);
     }
-    state.api = { repeatedPhrases, openers, openerWithoutName, extractOrders, addOrder, removeOrder, settings, recentReplies, storyNames, saidLines, feedbackOf, renderFeedback, quietOrder };
+    state.api = { repeatedPhrases, openers, openerWithoutName, extractOrders, addOrder, removeOrder, settings, recentReplies, storyNames, saidLines, feedbackOf, renderFeedback, quietOrder, bodyRepeats };
     settings();
     if (!state.commands) { registerCommands(); state.commands = true; }
     buildPanel();
