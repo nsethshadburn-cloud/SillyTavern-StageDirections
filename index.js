@@ -30,12 +30,13 @@ const DEFAULTS = Object.freeze({
     feedback: true,           // 👍 / 👎 under every reply, saved in the chat file
     quietOrders: true,        // after "shut up", a note keeps her from talking to them until they speak to her
     speechEnds: true,         // phrase-ban a new paragraph right after a closing quote, so her speech ends the reply
-    twoParagraphs: true,      // a grammar for KoboldCpp: one or two paragraphs, no third
     debug: false,
 });
 
-// settings left by earlier versions, which also reshaped replies
-const RETIRED = ['shape', 'stopAfterSpeech', 'softBans'];
+// settings left by earlier versions, which also reshaped replies. twoParagraphs was a grammar that
+// allowed two paragraphs and no third: she spent both on narration and thoughts and never got to
+// speak, and some swipes came back as "...".
+const RETIRED = ['shape', 'stopAfterSpeech', 'softBans', 'twoParagraphs'];
 
 // An asterisk right against a quote: an action tag inside the speech ("Fine," *she nods* "go").
 // Banned, the model writes on without it; nothing is removed from what it has written.
@@ -45,15 +46,6 @@ const TAG_BANS = ['" *', '"*', '* "', '*"'];
 // four short paragraphs; banned, the speech is the last paragraph and she stops there or keeps
 // talking. A quote inside *narration* ends in '"*', so it is not touched.
 const SPEECH_END_BANS = ['"\n', '”\n', '" \n', '” \n'];
-
-// One or two paragraphs and no third, as a GBNF grammar KoboldCpp follows while it writes. Silent
-// replies ran four or five short paragraphs, each opening with an asterisk, ending on a one-line
-// thought; no phrase ban can tell the third paragraph from the second. With this the model carries
-// on in the second paragraph or stops: nothing is cut.
-const TWO_PARAGRAPHS = 'root ::= para ("\\n\\n" para)?\npara ::= [^\\n]+';
-// Where the model meant to break off into a third paragraph, it ended the second mid-thought on a
-// dash ("every word they type, every—*"). With these banned it finishes the sentence.
-const TWO_PARAGRAPH_BANS = ['—*', '–*', '-*'];
 
 const STOPWORDS = new Set(`a an the and or but if then so of to in on at by for with from into onto as is are was were be been being am
 i me my mine you your yours he him his she her hers it its we us our they them their this that these those there here what which who
@@ -300,21 +292,15 @@ function refreshAlreadySaid(excludeIndex = -1) {
     const c = ctx();
     const s = settings();
     let text = '';
-    state.lastBody = [];
     if (s.enabled && s.alreadySaid && inScope()) {
         const replies = recentReplies(excludeIndex);
         const lines = saidLines(replies, s.alreadySaidCount);
-        const parts = [];
+        // It used to add "when she has nothing new to say, she says nothing": in a long captive scene
+        // she took that as leave to go silent, even when asked something straight out.
         if (lines.length) {
-            parts.push(`[${c.name2} already said and asked these in her last replies. Everyone heard her, even if nobody answered: she doesn't say them again to anyone, circle back to them in other words, re-ask these questions or restate these conclusions. She says something new, or does something instead: when she has nothing new to say, she says nothing, and the reply is what she does and thinks.\n`
-                + lines.map(l => `- "${l}"`).join('\n') + ']');
+            text = `[${c.name2} already said and asked these in her last replies. Everyone heard her, even if nobody answered: she doesn't say them again to anyone, circle back to them in other words, re-ask these questions or restate these conclusions. When she speaks, she says something new: an answer to what was just said, a new question, what she thinks now.\n`
+                + lines.map(l => `- "${l}"`).join('\n') + ']';
         }
-        const body = bodyRepeats(replies);
-        state.lastBody = body;
-        if (body.length) {
-            parts.push(`[Her last replies already dwelt on ${listOf(body)}. This reply leaves them out unless something new happens to them, and shows how she feels some other way.]`);
-        }
-        text = parts.join('\n');
     }
     c.setExtensionPrompt(`${MODULE}_said`, text, IN_CHAT, 0, false, ROLE_SYSTEM);
     state.lastSaid = text;
@@ -481,12 +467,10 @@ function onSettingsReady(params) {
     // Under a "shut up" she can't open a quote, so she can't say anything out loud. The note alone
     // was not enough: asked for her keys, she handed them over with a line. Put first, so a cap on
     // the number of banned strings never drops them.
-    // the body parts the already-said note names: the note alone didn't stop "the zip ties dig into her wrists"
-    const body = (s.alreadySaid ? state.lastBody || [] : []).flatMap(p => [p, p[0].toUpperCase() + p.slice(1)]);
-    const first = [...(s.quietOrders && state.lastQuiet ? QUIET_BANS : []), ...(s.speechEnds ? SPEECH_END_BANS : []), ...(s.twoParagraphs ? TWO_PARAGRAPH_BANS : []), ...body];
+    // (Banning the body parts she kept reusing was tried and dropped: with "her ribs" banned she
+    // wrote "the ache in ribs".)
+    const first = [...(s.quietOrders && state.lastQuiet ? QUIET_BANS : []), ...(s.speechEnds ? SPEECH_END_BANS : [])];
     if (bans.length || first.length) params.banned_strings = [...new Set([...first, ...(params.banned_strings || []), ...bans])];
-    // a grammar the user set in SillyTavern themselves is left alone
-    if (s.twoParagraphs && !params.grammar && !params.grammar_string) params.grammar = params.grammar_string = TWO_PARAGRAPHS;
     state.lastBans = [...first, ...bans];
     log('bans', bans);
 }
@@ -698,9 +682,7 @@ function buildPanel() {
     <label class="checkbox_label"><input type="checkbox" id="stage_said"> Remind her what she already said and asked</label>
     <label class="checkbox_label"><input type="checkbox" id="stage_orders_on"> Pin ((orders)) and (OOC: orders) for the whole chat</label>
     <label class="checkbox_label"><input type="checkbox" id="stage_quiet"> After "shut up", keep her from talking to them until they speak to her</label>
-    <label class="checkbox_label"><input type="checkbox" id="stage_speechend"> End her reply with her speech: no new paragraph after a closing quote (phrase bans while she writes)</label>
-    <label class="checkbox_label"><input type="checkbox" id="stage_twoparas"> At most two paragraphs (a grammar KoboldCpp follows while she writes)</label>
-    <label class="checkbox_label"><input type="checkbox" id="stage_feedback"> 👍 / 👎 under every reply (saved in the chat file)</label>
+    <label class="checkbox_label"><input type="checkbox" id="stage_speechend"> End her reply with her speech: no new paragraph after a closing quote (phrase bans while she writes)</label>    <label class="checkbox_label"><input type="checkbox" id="stage_feedback"> 👍 / 👎 under every reply (saved in the chat file)</label>
     <hr>
     <b>Pinned orders in this chat</b>
     <div id="stage_orders_list"></div>
@@ -722,9 +704,7 @@ function buildPanel() {
     bind('stage_said', 'alreadySaid');
     bind('stage_orders_on', 'ordersEnabled');
     bind('stage_quiet', 'quietOrders');
-    bind('stage_speechend', 'speechEnds');
-    bind('stage_twoparas', 'twoParagraphs');
-    bind('stage_feedback', 'feedback');
+    bind('stage_speechend', 'speechEnds');    bind('stage_feedback', 'feedback');
     bind('stage_debug', 'debug');
     document.getElementById('stage_scope_toggle').addEventListener('click', () => {
         const av = currentAvatar(); if (!av) return;

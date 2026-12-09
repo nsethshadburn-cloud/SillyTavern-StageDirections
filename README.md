@@ -22,16 +22,13 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 - Asks KoboldCpp not to start a new line right after a closing quote mark. Her replies kept running narration, speech, narration, speech in four short paragraphs; with this, a paragraph of speech is the last one, and she stops there or keeps talking.
 - A quote inside *narration* (`*He said "not a sound."*`) ends in `"*`, so it is not affected.
 
-**At most two paragraphs (on by default)**
-- Sends KoboldCpp a tiny grammar (`root ::= para ("\n\n" para)?`) that it follows while it writes: one or two paragraphs, never a third. When the model would start a third, it carries on in the second or stops. Nothing is cut afterwards.
-- Silent replies needed this: they ran four or five short paragraphs, all opening with an asterisk, ending on a one-line thought, and no phrase ban can tell a third paragraph from a second.
-- A grammar you set in SillyTavern yourself is left alone.
-- Where the model meant to break off into a third paragraph, it tended to end the second mid-thought on a dash ("every word they type, every—*"), so a dash right before a closing asterisk is phrase-banned too.
-
 **What she already said**
 - A short note lists how each thing she said out loud in her last 5 replies began, and the questions she asked (including "I want to know…" and "tell me…").
-- This is so she moves on instead of making the same point, conclusion or question again. When she has nothing new to say, the note lets the reply be what she does and thinks, without speech.
-- When two of her last three replies dwelt on the same part of her body ("her jaw still stings", "her jaw aches"), one more line names it, so the next reply shows how she feels some other way. "her wrists" (and "Her wrists") is also phrase-banned for that reply: the line alone didn't stop "the zip ties dig into her wrists".
+- This is so she moves on instead of making the same point, conclusion or question again: when she speaks, she says something new.
+
+**Tried and taken out (0.3.2)**
+- A grammar that allowed at most two paragraphs. She spent both on narration and thoughts and never got to speak ("She says it quiet, flat…" and the reply ended), and some swipes came back as "...".
+- Phrase-banning the body parts she kept reusing. With "her ribs" banned she wrote "the ache in ribs".
 
 **Quiet when told to be**
 - When the player's character tells her to shut up (or not to make a sound, stop talking, "quiet now", "sit there nice and quiet"…), a short note before each reply says she says nothing out loud to them: no pleading, warning or bargaining, just what she does and her thoughts, in two paragraphs.
