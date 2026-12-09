@@ -108,15 +108,22 @@ const RETIRED_PROMPT_LINES = [
     'Two paragraphs in all, with nothing after the second.',
     'and two paragraphs, never more',
 ];
+// Lines added since. A live prompt without one that its saved preset has is just as far behind.
+const PROMPT_MARKERS = [
+    'Usually two paragraphs, but she can say more',
+    "doesn't lecture the people holding her",
+];
 
 function repairSystemPrompt() {
     try {
         const c = ctx();
         const live = c.powerUserSettings?.sysprompt;
-        const stale = (p) => [p?.content, p?.post_history].some(t => RETIRED_PROMPT_LINES.some(line => String(t ?? '').includes(line)));
-        if (!live?.name || !stale(live)) return;
+        const holds = (p, line) => [p?.content, p?.post_history].some(t => String(t ?? '').includes(line));
+        const stale = (p) => RETIRED_PROMPT_LINES.some(line => holds(p, line));
+        if (!live?.name) return;
         const saved = c.getPresetManager?.('sysprompt')?.getPresetList?.()?.presets?.find(p => p?.name === live.name);
         if (!saved || stale(saved)) return;
+        if (!stale(live) && !PROMPT_MARKERS.some(line => holds(saved, line) && !holds(live, line))) return;
         live.content = saved.content;
         if (typeof saved.post_history === 'string') live.post_history = saved.post_history;
         $('#sysprompt_content').val(live.content);

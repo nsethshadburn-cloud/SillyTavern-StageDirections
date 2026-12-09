@@ -16,7 +16,7 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 
 **An old tab can't undo changes**
 - SillyTavern saves its whole settings file from whichever tab saves last, so a tab left open from before an update writes the old settings back.
-- On load the extension redoes its own setting changes, and if the live system prompt still holds a line that was taken out of its preset (such as "Two paragraphs in all, with nothing after the second."), it reloads the prompt from the saved preset.
+- On load the extension redoes its own setting changes, and if the live system prompt still holds a line that was taken out of its preset (such as "Two paragraphs in all, with nothing after the second."), it reloads the prompt from the saved preset. The same happens when the live prompt lacks a line added since (`PROMPT_MARKERS` in `index.js`) that the saved preset has.
 
 **Actions out of her speech (optional, off by default)**
 - Asks KoboldCpp not to put an asterisk right against a quote mark (`" *`, `"*`, `* "`, `*"`). In practice that keeps *actions* out of her "speech", so narration and dialogue sit in separate paragraphs.
