@@ -100,6 +100,34 @@ function settings() {
     return s;
 }
 
+// Lines taken out of the "Judy RP v2" system prompt. SillyTavern saves its whole settings file from
+// whichever open tab saves last, so a tab opened before a change writes the old prompt back (it did,
+// the night these were taken out). The saved preset keeps the current text: a live prompt still
+// holding one of these lines is reloaded from it.
+const RETIRED_PROMPT_LINES = [
+    'Two paragraphs in all, with nothing after the second.',
+    'and two paragraphs, never more',
+];
+
+function repairSystemPrompt() {
+    try {
+        const c = ctx();
+        const live = c.powerUserSettings?.sysprompt;
+        const stale = (p) => [p?.content, p?.post_history].some(t => RETIRED_PROMPT_LINES.some(line => String(t ?? '').includes(line)));
+        if (!live?.name || !stale(live)) return;
+        const saved = c.getPresetManager?.('sysprompt')?.getPresetList?.()?.presets?.find(p => p?.name === live.name);
+        if (!saved || stale(saved)) return;
+        live.content = saved.content;
+        if (typeof saved.post_history === 'string') live.post_history = saved.post_history;
+        $('#sysprompt_content').val(live.content);
+        $('#sysprompt_post_history').val(live.post_history);
+        c.saveSettingsDebounced();
+        console.log(`[StageDirections] the live system prompt held a line taken out of "${live.name}"; reloaded it from the saved preset`);
+    } catch (e) {
+        console.warn('[StageDirections] could not check the system prompt', e);
+    }
+}
+
 function log(...args) { if (settings().debug) console.log('[StageDirections]', ...args); }
 
 function currentAvatar() {
@@ -172,21 +200,20 @@ function hasName(phrase, names) {
 }
 
 /**
- * An opener holding a name keeps only the words before the name: `"Hey Cade` becomes `"Hey`, so a
- * reply after reply that starts by calling someone is still steered elsewhere, and the name itself is
- * never banned. An opener that starts with the name gives nothing.
+ * An opener holding a name keeps only the words before the name: `What do you want, Cade` becomes
+ * `What do you want`, so the name itself is never banned. Fewer than two words left would be banned
+ * everywhere they appear, so that gives nothing.
  */
 function openerWithoutName(opener, names) {
     if (!hasName(opener, names)) return opener;
-    const lead = opener[0];
     const kept = [];
-    for (const w of opener.slice(1).split(/\s+/)) {
+    for (const w of opener.split(/\s+/)) {
         const bare = w.toLowerCase().replace(/[^a-z']/g, '').replace(/'s$/, '');
         if (names.has(bare)) break;
         kept.push(w.replace(/[,.!?;:]+$/, ''));
     }
     const text = kept.join(' ');
-    return text.replace(/[^A-Za-z]/g, '').length >= 2 ? lead + text : null;
+    return kept.length >= 2 && text.replace(/[^A-Za-z]/g, '').length >= 2 ? text : null;
 }
 
 /**
@@ -211,25 +238,31 @@ function repeatedPhrases(replies, playerText, max, names = new Set()) {
 }
 
 /**
- * The first words of her narration and of her speech in each recent reply, with the opening
- * asterisk or quote kept, so the ban only bites at the start of a paragraph: "Can you" stays
- * free in the middle of a sentence, only a reply opening on `"Can you` is steered elsewhere.
+ * The first three words of her narration and of her speech in each recent reply, without the
+ * asterisk or quote in front of them.
+ *
+ * They used to keep it (`*She sits very`, `"What's the`), so the ban would only bite at the start of
+ * a paragraph. But KoboldCpp enforces a ban by stepping back to where the phrase began and banning
+ * the token there, and that token was the asterisk or the quote. Without them the model often just
+ * ended the reply: at the very start that gave an empty reply (1 in 4 in a test on the player's
+ * chat, none without the punctuation), and before her speech a reply that stops before she says
+ * anything. Banned as plain words, the step back lands on the first word, and she opens with another.
  */
 function openers(replies) {
     const out = new Set();
+    const firstWords = (text) => text.trim().split(/\s+/).slice(0, 3).map(w => w.replace(/[*_"“”]+/g, '')).join(' ').replace(/[,.!?;:—–-]+$/, '');
     for (const r of replies) {
         const paras = String(r).split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
         const n = paras.find(p => kindOf(p) === 'N' && p.startsWith('*'));
         const d = paras.find(p => kindOf(p) === 'D');
         if (n) {
-            const w = n.replace(/^\*+/, '').split(/\s+/).slice(0, 3).join(' ').replace(/[*_]+$/, '');
-            if (w.split(' ').length === 3) out.add('*' + w);
+            const w = firstWords(n.replace(/^\*+/, ''));
+            if (w.split(' ').length === 3) out.add(w);
         }
         if (d) {
-            const q = d[0];
             // only the spoken words: stop at the closing quote or an action tag
-            const w = d.slice(1).split(/["”*_]/)[0].trim().split(/\s+/).slice(0, 2).join(' ');
-            if (w.length >= 5) out.add(q + w);
+            const w = firstWords(d.slice(1).split(/["”*_]/)[0]);
+            if (w.split(' ').length === 3 && w.length >= 8) out.add(w);
         }
     }
     return [...out];
@@ -752,6 +785,11 @@ function init() {
     }
     state.api = { repeatedPhrases, openers, openerWithoutName, extractOrders, addOrder, removeOrder, settings, recentReplies, storyNames, saidLines, feedbackOf, renderFeedback, quietOrder, bodyRepeats };
     settings();
+    // an old tab may have saved its settings over newer ones: the version steps in settings() redo
+    // themselves, and the system prompt is checked here and again once the app is ready
+    if (settings().version !== state.savedVersion) { state.savedVersion = settings().version; c.saveSettingsDebounced(); }
+    repairSystemPrompt();
+    if (ev.APP_READY && !state.repairHooked) { c.eventSource.on(ev.APP_READY, repairSystemPrompt); state.repairHooked = true; }
     if (!state.commands) { registerCommands(); state.commands = true; }
     buildPanel();
     refreshOrdersPrompt();

@@ -11,7 +11,11 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 **No echo**
 - Before each reply, it finds phrases she has used in two or more of her last 6 replies and asks KoboldCpp not to use them this time. This uses KoboldCpp's phrase banning: while writing, the model picks a different word instead, and nothing is cut out afterwards.
 - Character names and words from the player's recent messages are never banned, because banning a name makes the model misspell it.
-- It also steers her away from opening her narration or her speech the same way as her last few replies.
+- It also steers her away from opening her narration or her speech the same way as her last few replies. These are banned as plain words ("She sits very", not "*She sits very"). With the asterisk or quote in front, KoboldCpp's ban landed on that mark, and the model often ended the reply there: an empty reply at the start, or a reply that stops before she speaks.
+
+**An old tab can't undo changes**
+- SillyTavern saves its whole settings file from whichever tab saves last, so a tab left open from before an update writes the old settings back.
+- On load the extension redoes its own setting changes, and if the live system prompt still holds a line that was taken out of its preset (such as "Two paragraphs in all, with nothing after the second."), it reloads the prompt from the saved preset.
 
 **Actions out of her speech (optional, off by default)**
 - Asks KoboldCpp not to put an asterisk right against a quote mark (`" *`, `"*`, `* "`, `*"`). In practice that keeps *actions* out of her "speech", so narration and dialogue sit in separate paragraphs.
