@@ -181,7 +181,10 @@ function ngrams(text, min = 3, max = 5, lead = w => LEAD_WORDS.has(w)) {
     // within one clause only: a ban is matched against the literal text, so a phrase that runs
     // across a full stop or a comma ("the saddlebag. Her ears") could never match anything
     for (const clause of String(text).split(/[.!?,;:…—–"“”*()\[\]\n]+/)) {
-        const w = words(clause);
+        // a hyphenated word stays one word ("half-eaten"): split, the ban read "half eaten granola
+        // bar", never matched what she writes, and she came out with "the half-eated granola bar"
+        const w = (clause.toLowerCase().replace(/[‘’]/g, '\'').match(/[a-z][a-z']*(?:-[a-z][a-z']*)*/g) || [])
+            .map(x => x.replace(/'+$/, ''));
         for (let n = min; n <= max; n++) {
             for (let i = 0; i + n <= w.length; i++) {
                 let g = w.slice(i, i + n);
@@ -252,7 +255,7 @@ function repeatedPhrases(replies, playerText, max, names = new Set()) {
     const df = new Map();
     for (const r of replies) for (const g of ngrams(r, 3, 5, w => LEAD_WORDS.has(w) || common.has(w))) df.set(g, (df.get(g) || 0) + 1);
     const sceneWords = new Set(words(playerText).filter(w => w.length >= 3 && !STOPWORDS.has(w)));
-    const usesScene = g => g.split(' ').some(w => sceneWords.has(w));
+    const usesScene = g => g.split(/[ -]/).some(w => sceneWords.has(w));
     const ranked = [...df].filter(([g, d]) => d >= 2 && !usesScene(g) && !hasName(g, names))
         .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length);
     const chosen = [];
