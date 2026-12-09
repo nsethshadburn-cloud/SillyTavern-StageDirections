@@ -11,6 +11,7 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 **No echo**
 - Before each reply, it finds phrases she has used in two or more of her last 6 replies and asks KoboldCpp not to use them this time. This uses KoboldCpp's phrase banning: while writing, the model picks a different word instead, and nothing is cut out afterwards.
 - Character names and words from the player's recent messages are never banned, because banning a name makes the model misspell it.
+- A phrase never starts with a small word (her, the, and, in…): it would be "ankle throbs", not "her ankle throbs". KoboldCpp's ban lands on the first word of the phrase, and with "her" taken away the model wrote "the sprain in ankle throbs".
 - It also steers her away from opening her narration or her speech the same way as her last few replies. These are banned as plain words ("She sits very", not "*She sits very"). With the asterisk or quote in front, KoboldCpp's ban landed on that mark, and the model often ended the reply there: an empty reply at the start, or a reply that stops before she speaks.
 
 **An old tab can't undo changes**

@@ -160,6 +160,13 @@ function words(text) {
         .map(w => w.replace(/'+$/, ''));
 }
 
+// Small words a repeated phrase can start with. KoboldCpp enforces a ban by stepping back to where
+// the phrase began and banning that first word there, so a ban on "her ankle throbs" took away "her"
+// and the model wrote "the sprain in ankle throbs" (and "the ache in ribs" before that). A phrase
+// starting at the word after them keeps her "her" and makes the model find another word for the rest.
+const LEAD_WORDS = new Set(`a an the her his their its my your our she he they it i you we and but or so then in on at of to
+into onto with from for by as against through over under behind toward towards`.split(/\s+/));
+
 function ngrams(text, min = 3, max = 5) {
     const out = new Set();
     // within one clause only: a ban is matched against the literal text, so a phrase that runs
@@ -168,9 +175,13 @@ function ngrams(text, min = 3, max = 5) {
         const w = words(clause);
         for (let n = min; n <= max; n++) {
             for (let i = 0; i + n <= w.length; i++) {
-                const g = w.slice(i, i + n);
+                let g = w.slice(i, i + n);
+                while (g.length && LEAD_WORDS.has(g[0])) g = g.slice(1);
+                // two content words after the small ones are dropped are still specific ("ankle throbs")
+                if (g.length < 2) continue;
                 if (g.every(x => STOPWORDS.has(x))) continue;
-                if (STOPWORDS.has(g[0]) && STOPWORDS.has(g[n - 1]) && g.filter(x => !STOPWORDS.has(x)).length < 2) continue;
+                if (STOPWORDS.has(g[0]) && STOPWORDS.has(g[g.length - 1]) && g.filter(x => !STOPWORDS.has(x)).length < 2) continue;
+                if (g.length === 2 && g.some(x => STOPWORDS.has(x))) continue;
                 out.add(g.join(' '));
             }
         }
