@@ -29,7 +29,7 @@ const DEFAULTS = Object.freeze({
     ordersDepth: 0,
     feedback: true,           // 👍 / 👎 under every reply, saved in the chat file
     quietOrders: true,        // after "shut up", a note keeps her from talking to them until they speak to her
-    speechEnds: true,         // phrase-ban a new paragraph right after a closing quote, so her speech ends the reply
+    speechEnds: false,        // phrase-ban a new paragraph right after a closing quote, so her speech ends the reply (off: two paragraphs is a suggestion, and she may say more)
     debug: false,
 });
 
@@ -94,6 +94,9 @@ function settings() {
     // version 2: the already-said note looks back five replies instead of three (a question asked
     // every fourth reply slipped past it); a value the user changed themselves is kept
     if (!(s.version >= 2)) { if (s.alreadySaidCount === 3) s.alreadySaidCount = 5; s.version = 2; }
+    // version 3: the speech-ends ban goes off. The player wants two paragraphs as a suggestion, not
+    // a rule: she can keep talking.
+    if (!(s.version >= 3)) { s.speechEnds = false; s.version = 3; }
     return s;
 }
 
@@ -348,7 +351,7 @@ function refreshQuiet() {
         const q = quietOrder();
         if (q) {
             const said = q.words ? ` ("${q.words}")` : '';
-            text = `[${q.by} told ${c.name2} to keep quiet${said}, and has not spoken to her since. She says nothing out loud to ${q.by}: no pleading, warning, bargaining or questions, not even in a whisper, and a question from ${q.by} ("Got it?") gets a nod at most. Her reply is two paragraphs: what she does and notices, then her thoughts in *asterisks*, in her own first-person voice, all in that one paragraph and nothing after it.]`;
+            text = `[${q.by} told ${c.name2} to keep quiet${said}, and has not spoken to her since. She says nothing out loud to ${q.by}: no pleading, warning, bargaining or questions, not even in a whisper, and a question from ${q.by} ("Got it?") gets a nod at most. Her reply is what she does and notices, then her thoughts in *asterisks*, in her own first-person voice.]`;
         }
     }
     c.setExtensionPrompt(`${MODULE}_quiet`, text, IN_CHAT, 0, false, ROLE_SYSTEM);

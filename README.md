@@ -18,7 +18,8 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 - Like the echo bans, this works while she writes: she picks another way to go on, and nothing is removed.
 - It is per character, so other characters using the same sampler preset keep their own style.
 
-**Her speech ends the reply (on by default)**
+**Her speech ends the reply (off by default since 0.3.3)**
+- Off because two paragraphs is meant as a suggestion, not a rule: she can keep talking. Tick it to bring it back.
 - Asks KoboldCpp not to start a new line right after a closing quote mark. Her replies kept running narration, speech, narration, speech in four short paragraphs; with this, a paragraph of speech is the last one, and she stops there or keeps talking.
 - A quote inside *narration* (`*He said "not a sound."*`) ends in `"*`, so it is not affected.
 
@@ -31,7 +32,7 @@ It only acts on the characters it is turned on for: both Judy Hopps cards by def
 - Phrase-banning the body parts she kept reusing. With "her ribs" banned she wrote "the ache in ribs".
 
 **Quiet when told to be**
-- When the player's character tells her to shut up (or not to make a sound, stop talking, "quiet now", "sit there nice and quiet"…), a short note before each reply says she says nothing out loud to them: no pleading, warning or bargaining, just what she does and her thoughts, in two paragraphs.
+- When the player's character tells her to shut up (or not to make a sound, stop talking, "quiet now", "sit there nice and quiet"…), a short note before each reply says she says nothing out loud to them: no pleading, warning or bargaining, just what she does and her thoughts.
 - While it stands, quote marks are banned for her reply (KoboldCpp's phrase banning, like the echo bans), so she can't open a line of speech at all. The note alone wasn't enough: asked for her keys under "Not a sound", she handed them over with a line. So are a paragraph that doesn't open with an asterisk and "she says / speaks / whispers…": with only the quotes banned, she wrote her line as plain text.
 - It holds through messages of pure narration ("he keeps driving") and lifts as soon as they say something else to her, or the player's narration has her speak ("she can't help but ask him…").
 - Only the player's messages are read for this. Her own replies never lift it.
