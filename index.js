@@ -112,6 +112,7 @@ const RETIRED_PROMPT_LINES = [
 const PROMPT_MARKERS = [
     'Usually two paragraphs, but she can say more',
     "doesn't lecture the people holding her",
+    'stays in her thoughts: she never tells the person holding her',
 ];
 
 function repairSystemPrompt() {
@@ -174,7 +175,7 @@ function words(text) {
 const LEAD_WORDS = new Set(`a an the her his their its my your our she he they it i you we and but or so then in on at of to
 into onto with from for by as against through over under behind toward towards`.split(/\s+/));
 
-function ngrams(text, min = 3, max = 5) {
+function ngrams(text, min = 3, max = 5, lead = w => LEAD_WORDS.has(w)) {
     const out = new Set();
     // within one clause only: a ban is matched against the literal text, so a phrase that runs
     // across a full stop or a comma ("the saddlebag. Her ears") could never match anything
@@ -183,7 +184,7 @@ function ngrams(text, min = 3, max = 5) {
         for (let n = min; n <= max; n++) {
             for (let i = 0; i + n <= w.length; i++) {
                 let g = w.slice(i, i + n);
-                while (g.length && LEAD_WORDS.has(g[0])) g = g.slice(1);
+                while (g.length && lead(g[0])) g = g.slice(1);
                 // two content words after the small ones are dropped are still specific ("ankle throbs")
                 if (g.length < 2) continue;
                 if (g.every(x => STOPWORDS.has(x))) continue;
@@ -240,8 +241,15 @@ function openerWithoutName(opener, names) {
  * and banning it only makes the model mangle the word.
  */
 function repeatedPhrases(replies, playerText, max, names = new Set()) {
+    // Words in half or more of her recent replies are the scene's own nouns too (ankle, ribs, badge,
+    // road), even when the player never wrote them. A phrase isn't started on one: banned, "ankle
+    // throbs" broke a sentence off at "Her sprained", while "throbs steady" only makes her find
+    // another verb.
+    const wordDf = new Map();
+    for (const r of replies) for (const w of new Set(words(r))) wordDf.set(w, (wordDf.get(w) || 0) + 1);
+    const common = new Set([...wordDf].filter(([w, d]) => !STOPWORDS.has(w) && d >= Math.max(3, replies.length / 2)).map(([w]) => w));
     const df = new Map();
-    for (const r of replies) for (const g of ngrams(r)) df.set(g, (df.get(g) || 0) + 1);
+    for (const r of replies) for (const g of ngrams(r, 3, 5, w => LEAD_WORDS.has(w) || common.has(w))) df.set(g, (df.get(g) || 0) + 1);
     const sceneWords = new Set(words(playerText).filter(w => w.length >= 3 && !STOPWORDS.has(w)));
     const usesScene = g => g.split(' ').some(w => sceneWords.has(w));
     const ranked = [...df].filter(([g, d]) => d >= 2 && !usesScene(g) && !hasName(g, names))
