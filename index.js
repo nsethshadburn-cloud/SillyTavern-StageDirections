@@ -114,6 +114,7 @@ const PROMPT_MARKERS = [
     'Usually two paragraphs, but she can say more',
     "doesn't lecture the people holding her",
     'stays in her thoughts: she never tells the person holding her',
+    'nor threatens them with what she will tell the police',
 ];
 
 function repairSystemPrompt() {
@@ -255,7 +256,8 @@ function repeatedPhrases(replies, playerText, max, names = new Set()) {
     const df = new Map();
     for (const r of replies) for (const g of ngrams(r, 3, 5, w => LEAD_WORDS.has(w) || common.has(w))) df.set(g, (df.get(g) || 0) + 1);
     const sceneWords = new Set(words(playerText).filter(w => w.length >= 3 && !STOPWORDS.has(w)));
-    const usesScene = g => g.split(/[ -]/).some(w => sceneWords.has(w));
+    // "two coffees" in his message makes "coffee" the scene's word too
+    const usesScene = g => g.split(/[ -]/).some(w => sceneWords.has(w) || sceneWords.has(w + 's') || sceneWords.has(w + 'es') || sceneWords.has(w.replace(/e?s$/, '')));
     const ranked = [...df].filter(([g, d]) => d >= 2 && !usesScene(g) && !hasName(g, names))
         .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length);
     const chosen = [];
