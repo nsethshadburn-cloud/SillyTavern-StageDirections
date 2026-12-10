@@ -353,6 +353,43 @@ function bodyRepeats(replies) {
     return [...counts].filter(([, n]) => n >= 2).map(([k]) => `her ${shown.get(k)}`);
 }
 
+/**
+ * Cydonia's narration habits. Each one is fine once; it reads as a rerun when it is in reply after
+ * reply ("She stays very still… Her voice stays flat… Her ankle throbs… And waits."), and in a long
+ * chat the model copies its own earlier replies, so a prompt alone does not stop it. They come in
+ * too many small variants for the repeated-phrase bans to catch, so a habit is banned as a whole
+ * once two of her last four replies show it. Its first use is never banned.
+ * No ban starts on "her" or on a body part: KoboldCpp's ban lands on the first word, and with "her"
+ * taken away she wrote "the sprain in ankle throbs", with "ankle" taken away she broke off at "Her
+ * sprained". They start on the verb or the word after it, so she only picks another way to go on.
+ */
+const HABITS = [
+    { re: /\b(very|perfectly|completely|utterly) still\b|\b(stays?|sits?|stands?|lies|keeps?|kept|stayed|sat|stood|goes|went) still\b|\bdoesn'?t move\b|\bstays put\b/i,
+        bans: ['very still', 'perfectly still', 'stays still', 'sits still', 'keeps still', "doesn't move", 'stays put'] },
+    { re: /\bvoice[^.*"]{0,25}\bflat\b|\bflatly\b|(^|[.*!?]\s*)flat\./i,
+        bans: ['stays flat', 'is flat', 'comes out flat', 'flatly', ' flat.', 'and flat', 'flat and'] },
+    { re: /\bvoice[^.*"]{0,25}\b(steady|level|even)\b|\b(low|quiet) and (steady|even|level)\b/i,
+        bans: ['stays steady', 'stays low', 'stays level', 'stays even', 'and steady', ' steady.'] },
+    { re: /\b(and|she) waits\b|\bwaiting\.|(^|[.*!?]\s*)waits\./i,
+        bans: [' waits.', ' waits for', 'and waits', 'waiting.'] },
+    { re: /\bcount(s|ing)? (the|her|each|every|his)\b/i,
+        bans: ['counts the', 'counts her', 'counts each', 'counting the', 'counting her'] },
+    { re: /\b(throbs?|throbbing)\b|\b(ribs|ankle|wrist|shoulder)\b[^.*"]{0,20}\b(aches?|aching|hurts?|burns?|stings?|pulses?|protests?)\b|\bevery (shallow )?breath\b/i,
+        bans: ['throbs', 'throbbing', ' ache', ' aches', ' aching', 'every breath', 'each breath', 'shallow breath'] },
+    { re: /\b(keeps?|keeping|kept) her eyes (on|locked)\b|\beyes stay (on|locked|fixed)\b/i,
+        bans: ['keeps her eyes', 'keeping her eyes', 'stay locked on', 'stay on the', 'stay on his'] },
+    { re: /\bhands? (stay |resting |loose |flat )?(visible|loose|on her knees|flat on)\b/i,
+        bans: ['on her knees', 'in her lap', ' visible.', 'visible on', 'loose on', 'loose in'] },
+];
+
+/** Bans for the habits that at least two of her last four replies show. */
+function habitBans(replies) {
+    const recent = replies.slice(0, 4);
+    const out = [];
+    for (const h of HABITS) if (recent.filter(r => h.re.test(String(r))).length >= 2) out.push(...h.bans);
+    return out;
+}
+
 function listOf(items) {
     return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
@@ -529,6 +566,7 @@ function onSettingsReady(params) {
     if (!a || Date.now() - a.at > 120000 || !inScope()) return;
     const s = settings();
     const bans = [];
+    const habits = [];
     if (s.tagBans) bans.push(...TAG_BANS);
     if (s.echoGuard) {
         const c = ctx();
@@ -537,8 +575,9 @@ function onSettingsReady(params) {
         const names = storyNames();
         const echo = repeatedPhrases(replies, recentPlayerText(), s.echoMaxBans, names);
         const open = s.openerBans ? [...new Set(openers(replies.slice(0, 4)).map(o => openerWithoutName(o, names)).filter(Boolean))] : [];
+        habits.push(...habitBans(replies));
         bans.push(...echo, ...open);
-        state.lastEcho = { echo, open };
+        state.lastEcho = { echo, open, habits };
     }
     // Under a "shut up" she can't open a quote, so she can't say anything out loud. The note alone
     // was not enough: asked for her keys, she handed them over with a line. Put first, so a cap on
@@ -546,8 +585,10 @@ function onSettingsReady(params) {
     // (Banning the body parts she kept reusing was tried and dropped: with "her ribs" banned she
     // wrote "the ache in ribs".)
     const first = [...(s.quietOrders && state.lastQuiet ? QUIET_BANS : []), ...(s.speechEnds ? SPEECH_END_BANS : [])];
-    if (bans.length || first.length) params.banned_strings = [...new Set([...first, ...(params.banned_strings || []), ...bans])];
-    state.lastBans = [...first, ...bans];
+    // The habits go before the repeated phrases and openers: if KoboldCpp caps the list, those are
+    // the ones to lose.
+    if (bans.length || first.length || habits.length) params.banned_strings = [...new Set([...first, ...(params.banned_strings || []), ...habits, ...bans])];
+    state.lastBans = [...first, ...habits, ...bans];
     log('bans', bans);
 }
 
@@ -823,7 +864,7 @@ function init() {
         if (first.has(name) && typeof c.eventSource.makeFirst === 'function') c.eventSource.makeFirst(name, fn);
         else c.eventSource.on(name, fn);
     }
-    state.api = { repeatedPhrases, openers, openerWithoutName, extractOrders, addOrder, removeOrder, settings, recentReplies, storyNames, saidLines, feedbackOf, renderFeedback, quietOrder, bodyRepeats };
+    state.api = { repeatedPhrases, openers, openerWithoutName, extractOrders, addOrder, removeOrder, settings, recentReplies, storyNames, saidLines, feedbackOf, renderFeedback, quietOrder, bodyRepeats, habitBans };
     settings();
     // an old tab may have saved its settings over newer ones: the version steps in settings() redo
     // themselves, and the system prompt is checked here and again once the app is ready
