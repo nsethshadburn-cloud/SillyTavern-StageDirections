@@ -584,7 +584,11 @@ function onSettingsReady(params) {
         const replies = recentReplies(exclude);
         const names = storyNames();
         const echo = repeatedPhrases(replies, recentPlayerText(), s.echoMaxBans, names);
-        const open = s.openerBans ? [...new Set(openers(replies.slice(0, 4)).map(o => openerWithoutName(o, names)).filter(Boolean))] : [];
+        // Bans match anywhere, in any case, so an opener that starts on an article or "her" also
+        // blocks it mid-sentence: with "The zip tie" banned she wrote "how much slack there is in
+        // zip tie". Like the repeated phrases, those openers are left alone.
+        const open = s.openerBans ? [...new Set(openers(replies.slice(0, 4)).map(o => openerWithoutName(o, names)).filter(Boolean))]
+            .filter(o => !/^(the|a|an|her|his|its|their|my|your|this|that)\b/i.test(o)) : [];
         habits.push(...habitBans(replies));
         bans.push(...echo, ...open);
         state.lastEcho = { echo, open, habits };
