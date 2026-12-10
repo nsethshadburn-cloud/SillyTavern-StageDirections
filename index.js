@@ -398,10 +398,13 @@ function quietOrder() {
         // the player narrating her speaking lifts it: what the player narrates happens
         const hasHerSpeaking = s => { const t = s.replace(KNOWS_RE, ''); return herRe.test(t) && SPEAKS_RE.test(t.slice(t.search(herRe))); };
         if (narration.split(/(?<=[.!?])\s+/).some(hasHerSpeaking)) return null;
-        if (SHUSH_RE.test(spoken) || SHUSH_SPOKEN_RE.test(spoken) || SHUSH_RE.test(narration)) {
+        // "Don't. Make. A sound." is the same order said slowly
+        const flat = s => s.replace(/[.!?,…]+\s+(?=\w)/g, ' ');
+        if (SHUSH_RE.test(spoken) || SHUSH_RE.test(flat(spoken)) || SHUSH_SPOKEN_RE.test(spoken) || SHUSH_RE.test(narration)) {
             // quote the order itself, not whatever the message opened with
             const lines = text.replace(/\*[^*]*\*/g, '\n').split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean);
-            const order = lines.find(x => SHUSH_RE.test(x) || SHUSH_SPOKEN_RE.test(x)) || '';
+            const order = lines.find(x => SHUSH_RE.test(x) || SHUSH_SPOKEN_RE.test(x))
+                || text.replace(/\*[^*]*\*/g, '\n').split(/\n+/).map(x => x.trim()).find(x => SHUSH_RE.test(flat(x))) || '';
             return { by: m.name || 'They', words: order.length > 80 ? order.slice(0, 80).replace(/\s+\S*$/, '') + '…' : order };
         }
         // A line naming the one who gave the order ("You Cade?" from a driver) is someone else talking
