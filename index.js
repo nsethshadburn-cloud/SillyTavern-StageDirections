@@ -366,7 +366,7 @@ function bodyRepeats(replies) {
 const HABITS = [
     { re: /\b(very|perfectly|completely|utterly) still\b|\b(stays?|sits?|stands?|lies|keeps?|kept|stayed|sat|stood|goes|went) still\b|\bdoesn'?t move\b|\bstays put\b/i,
         bans: ['very still', 'perfectly still', 'stays still', 'sits still', 'keeps still', "doesn't move", 'stays put'] },
-    { re: /\bvoice[^.*"]{0,25}\bflat\b|\bflatly\b|(^|[.*!?]\s*)flat\./i,
+    { re: /\bvoice[^.*"]{0,25}\bflat\b|\bflatly\b|(^|[.*!?]\s*)flat\.|\b(says?|said) it flat\b/i,
         bans: ['stays flat', 'is flat', 'comes out flat', 'flatly', ' flat.', 'and flat', 'flat and'] },
     { re: /\bvoice[^.*"]{0,25}\b(steady|level|even)\b|\b(low|quiet) and (steady|even|level)\b/i,
         bans: ['stays steady', 'stays low', 'stays level', 'stays even', 'and steady', ' steady.'] },
@@ -377,7 +377,7 @@ const HABITS = [
     // Her injuries came back in nearly every reply, each time worded a little differently ("Her
     // ankle throbs", "a dull throb", "sends dull pulses up her leg", "Her ribs hurt"), so one mention
     // is enough to keep them out of her next two replies. " throb" also covers "a dull throb".
-    { re: /\b(throbs?|throbbing)\b|\b(ribs|ankle|wrist|shoulder|leg)\b[^.*"]{0,25}\b(aches?|aching|hurts?|burns?|stings?|pulses?|pulsing|protests?|screams?|grinds?)\b|\b(dull|sharp) (pulse|ache|jolt|pain)\b|\bevery (shallow )?breath\b/i,
+    { re: /\b(throbs?|throbbing)\b|\b(ribs|ankle|wrist|shoulder|leg)\b[^.*"]{0,25}\b(aches?|aching|hurts?|burns?|stings?|pulses?|pulsing|protests?|screams?|screaming|grinds?)\b|\b(dull|sharp) (pulse|ache|jolt|pain|spike)\b|\bpain in her (ribs|ankle|shoulder|wrist|leg)\b|\bevery (shallow )?breath\b/i,
         within: 2, times: 1,
         bans: [' throb', ' ache', ' aching', ' pulse', ' pulsing', ' hurt', 'every breath', 'each breath', 'shallow breath', 'dull jolt', 'sharp jolt'] },
     { re: /\b(keeps?|keeping|kept) her eyes (on|locked)\b|\beyes stay (on|locked|fixed)\b/i,
