@@ -375,7 +375,8 @@ const HABITS = [
         bans: ['stays steady', 'stays low', 'stays level', 'stays even', 'and steady', ' steady.'] },
     { re: /\b(and|she) waits\b|\bwaiting\.|(^|[.*!?]\s*)waits\./i,
         within: 3, times: 1,
-        bans: [' waits.', ' waits for', 'and waits', 'waiting.'] },
+        // not " waits.": a ban that ends on the full stop left a test reply ending at "She wait"
+        bans: [' waits', ' waiting', 'and waits'] },
     { re: /\bcount(s|ing)? (the|her|each|every|his)\b/i,
         bans: ['counts the', 'counts her', 'counts each', 'counting the', 'counting her'] },
     // Her injuries came back in nearly every reply, each time worded a little differently ("Her
@@ -383,7 +384,10 @@ const HABITS = [
     // is enough to keep them out of her next two replies. " throb" also covers "a dull throb".
     { re: /\b(throbs?|throbbing)\b|\b(ribs|ankle|wrist|shoulder|leg)\b[^.*"]{0,25}\b(aches?|aching|hurts?|burns?|stings?|pulses?|pulsing|protests?|screams?|screaming|grinds?)\b|\b(dull|sharp) (pulse|ache|jolt|pain|spike)\b|\bpain in her (ribs|ankle|shoulder|wrist|leg)\b|\bevery (shallow )?breath\b/i,
         within: 2, times: 1,
-        bans: [' throb', ' ache', ' aching', ' pulse', ' pulsing', ' hurt', 'every breath', 'each breath', 'shallow breath', 'dull jolt', 'sharp jolt'] },
+        // KoboldCpp only catches a ban that ends where a token ends: " ache" never stopped " aches",
+        // which is one token, so every form is listed.
+        bans: [' throb', ' throbs', ' throbbing', ' throbbed', ' ache', ' aches', ' aching', ' ached', ' pulse', ' pulses', ' pulsing', ' hurt', ' hurts', ' hurting',
+            'every breath', 'each breath', 'shallow breath', 'dull jolt', 'sharp jolt'] },
     { re: /\b(keeps?|keeping|kept) her eyes (on|locked)\b|\beyes stay (on|locked|fixed)\b/i,
         bans: ['keeps her eyes', 'keeping her eyes', 'stay locked on', 'stay on the', 'stay on his'] },
     { re: /\bhands? (stay |resting |loose |flat )?(visible|loose|on her knees|flat on)\b/i,
