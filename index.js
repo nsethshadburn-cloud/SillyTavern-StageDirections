@@ -366,11 +366,15 @@ function bodyRepeats(replies) {
 const HABITS = [
     { re: /\b(very|perfectly|completely|utterly) still\b|\b(stays?|sits?|stands?|lies|keeps?|kept|stayed|sat|stood|goes|went) still\b|\bdoesn'?t move\b|\bstays put\b/i,
         bans: ['very still', 'perfectly still', 'stays still', 'sits still', 'keeps still', "doesn't move", 'stays put'] },
+    // "She says it flat." and "*Waiting.*" closed reply after reply in a long chat, so like the
+    // aches one use keeps them out of her next replies (three here: they are pure tics).
     { re: /\bvoice[^.*"]{0,25}\bflat\b|\bflatly\b|(^|[.*!?]\s*)flat\.|\b(says?|said) it flat\b/i,
-        bans: ['stays flat', 'is flat', 'comes out flat', 'flatly', ' flat.', 'and flat', 'flat and'] },
+        within: 3, times: 1,
+        bans: ['stays flat', 'is flat', 'comes out flat', 'flatly', ' flat.', 'and flat', 'flat and', 'it flat'] },
     { re: /\bvoice[^.*"]{0,25}\b(steady|level|even)\b|\b(low|quiet) and (steady|even|level)\b/i,
         bans: ['stays steady', 'stays low', 'stays level', 'stays even', 'and steady', ' steady.'] },
     { re: /\b(and|she) waits\b|\bwaiting\.|(^|[.*!?]\s*)waits\./i,
+        within: 3, times: 1,
         bans: [' waits.', ' waits for', 'and waits', 'waiting.'] },
     { re: /\bcount(s|ing)? (the|her|each|every|his)\b/i,
         bans: ['counts the', 'counts her', 'counts each', 'counting the', 'counting her'] },
