@@ -115,6 +115,7 @@ const PROMPT_MARKERS = [
     "doesn't lecture the people holding her",
     'stays in her thoughts: she never tells the person holding her',
     'nor threatens them with what she will tell the police',
+    'never as a roll call of aches in every reply',
 ];
 
 function repairSystemPrompt() {
