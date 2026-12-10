@@ -404,7 +404,11 @@ function quietOrder() {
             const order = lines.find(x => SHUSH_RE.test(x) || SHUSH_SPOKEN_RE.test(x)) || '';
             return { by: m.name || 'They', words: order.length > 80 ? order.slice(0, 80).replace(/\s+\S*$/, '') + '…' : order };
         }
-        if (/[a-z]{2,}/i.test(spoken)) return null;
+        // A line naming the one who gave the order ("You Cade?" from a driver) is someone else talking
+        // to them, not them speaking to her again: the order stands. Without this she told the driver
+        // she was being kidnapped, right after "Not a word when the car pulls up".
+        const self = String(m.name || '').split(/\s+/)[0].replace(/[^\w]/g, '');
+        if (/[a-z]{2,}/i.test(spoken) && !(self && new RegExp(`\\b${self}\\b`, 'i').test(spoken))) return null;
     }
     return null;
 }
