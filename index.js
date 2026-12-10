@@ -374,19 +374,25 @@ const HABITS = [
         bans: [' waits.', ' waits for', 'and waits', 'waiting.'] },
     { re: /\bcount(s|ing)? (the|her|each|every|his)\b/i,
         bans: ['counts the', 'counts her', 'counts each', 'counting the', 'counting her'] },
-    { re: /\b(throbs?|throbbing)\b|\b(ribs|ankle|wrist|shoulder)\b[^.*"]{0,20}\b(aches?|aching|hurts?|burns?|stings?|pulses?|protests?)\b|\bevery (shallow )?breath\b/i,
-        bans: ['throbs', 'throbbing', ' ache', ' aches', ' aching', 'every breath', 'each breath', 'shallow breath'] },
+    // Her injuries came back in nearly every reply, each time worded a little differently ("Her
+    // ankle throbs", "a dull throb", "sends dull pulses up her leg", "Her ribs hurt"), so one mention
+    // is enough to keep them out of her next two replies. " throb" also covers "a dull throb".
+    { re: /\b(throbs?|throbbing)\b|\b(ribs|ankle|wrist|shoulder|leg)\b[^.*"]{0,25}\b(aches?|aching|hurts?|burns?|stings?|pulses?|pulsing|protests?|screams?|grinds?)\b|\b(dull|sharp) (pulse|ache|jolt|pain)\b|\bevery (shallow )?breath\b/i,
+        within: 2, times: 1,
+        bans: [' throb', ' ache', ' aching', ' pulse', ' pulsing', ' hurt', 'every breath', 'each breath', 'shallow breath', 'dull jolt', 'sharp jolt'] },
     { re: /\b(keeps?|keeping|kept) her eyes (on|locked)\b|\beyes stay (on|locked|fixed)\b/i,
         bans: ['keeps her eyes', 'keeping her eyes', 'stay locked on', 'stay on the', 'stay on his'] },
     { re: /\bhands? (stay |resting |loose |flat )?(visible|loose|on her knees|flat on)\b/i,
         bans: ['on her knees', 'in her lap', ' visible.', 'visible on', 'loose on', 'loose in'] },
 ];
 
-/** Bans for the habits that at least two of her last four replies show. */
+/** Bans for the habits her last replies show: two of the last four, unless a habit says otherwise. */
 function habitBans(replies) {
-    const recent = replies.slice(0, 4);
     const out = [];
-    for (const h of HABITS) if (recent.filter(r => h.re.test(String(r))).length >= 2) out.push(...h.bans);
+    for (const h of HABITS) {
+        const recent = replies.slice(0, h.within || 4);
+        if (recent.filter(r => h.re.test(String(r))).length >= (h.times || 2)) out.push(...h.bans);
+    }
     return out;
 }
 
